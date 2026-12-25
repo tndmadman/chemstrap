@@ -31,6 +31,10 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Chemical encyclopedia | Chemical names and formulas, molecular structures, periodic table, physical properties, educational reaction equations, hazard classifications and discovery history |
 | Equipment customization | Upgradeable equipment tiers, interchangeable modules and custom equipment assembled from game components |
 | Interface | Chemical encyclopedia, equipment inspector, live production graphs, financial dashboard, regional map, research tree, automation editor, material flow overlay and incident and notification log |
+| Visual effects | Visible liquid levels, animated pipe flow, steam and vapor, bubbles and precipitation, color changes, equipment movement, dynamic lighting and shadows, spills and leaks, equipment wear and damage |
+| Material appearance | Match real-world colors of gases, liquids, solutions, metals and other solids under the conditions shown. |
+| Audio | Industrial ambience, individual equipment sounds, fluid and pump sounds, warning alarms and environmental sounds. No background music in the current scope. |
+| Camera | Smooth continuous zoom from detailed equipment close-ups through the facility to the regional map |
 
 ## Proposed implementation
 
@@ -83,6 +87,16 @@ Use illustrated overhead equipment with consistent light, contact shadows, visib
 
 Pan with middle drag or WASD, zoom at the pointer with the wheel, click to inspect or place, R to rotate, and Escape to cancel. A build palette sits along the bottom. Selecting a machine opens a side inspector. A bench view allows manual experiments without leaving the floor. Offer pause, 1×, 2×, 5× and 10×. Advance more fixed simulation steps at higher speeds so calculations stay consistent.
 
+### Material appearance and visual effects
+
+For each real material, record a reference source and the conditions it describes. Use published chemistry references and documented photographs under known lighting. Record phase, concentration, temperature, surface finish and oxidation state where relevant. Check transparency, opacity, luster and color under neutral lighting before testing dynamic lighting. Flag unverified appearances during development. Keep fictional palettes clearly identified.
+
+Render colorless gases without an artificial tint. Use optional labeled flow arrows or outlines to locate them. Show visible droplets separately from transparent vapor. Keep overlay colors out of the underlying material artwork. In close-up, show suspended particles, settled precipitate and changes in liquid level as the simulation changes.
+
+### Camera and sound
+
+Keep the pointer anchored during smooth zoom. Transition from equipment details to facility layouts and regional property markers. Preserve the selected site when zooming back in. Crossfade nearby machine sounds into wider environmental ambience as the camera pulls away. Keep alarms audible over equipment and pair them with visible incident alerts.
+
 ## Java project
 
 - Target Java 17, Java2D and Swing. Entry point com.tndmadman.chemstrap.App.
@@ -113,4 +127,6 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 11. Billing and storage. Run identical loads at two different regional rates and compare ledger charges. Have two sites request the last batch at once and verify that neither stock nor charges are duplicated. Check capacity, compatibility, temperature, pressure, contamination, evaporation, degradation and batch history across a save and reload.
 12. Encyclopedia and equipment. Check all seven reference categories and confirm that links respect identification difficulty. Upgrade a machine, swap a module and assemble a custom unit. Verify that all three changes survive a reload.
 13. Interface. Open each of the nine panels or overlays. Follow an incident to a machine, compare flow with its live graph and verify that the financial dashboard reflects its operating costs.
-14. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+14. Visual fidelity. Review all nine effects. Compare reference scenes for a gas, a solution at different concentrations, a metal and a precipitate against their documented appearances. Confirm that disabling overlays removes all artificial flow colors. Check the reference record for every real material before release.
+15. Camera and audio. Zoom continuously from one machine to the regional map and back. Verify selection, labels and all five audio categories during the transition. Confirm that muted audio leaves visual alerts available.
+16. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
