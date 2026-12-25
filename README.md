@@ -6,6 +6,7 @@ Download and extract this branch or clone the repository. Install a JDK 17 or la
 
 Choose **Campaign**. Click three empty floor tiles in order to place the feed tank, filter and receiver. Auto-link connects the stages. For manual connections, switch it off before placement and select each pair in Link ports mode. Press Start filtration, then Deliver batch. Complete three deliveries to finish. Career continues with dilution orders. Sandbox uses the same practice line without money limits.
 
+- Use **Pipe finishes** in the bottom toolbar to set stainless steel, copper, white PVC or glass separately for each connection. Click Color to apply a tint or Natural finish to reset it. Finishes are cosmetic. Old saves default to steel. Save in the updated version to retain changes. Older builds cannot read the new save format.
 - Wheel zooms into the garage. Middle drag pans. Keys 1–3 select machines. Right click cancels. Space pauses. Use Menu → Continue to resume.
 - Save and Load game use three slots under `~/.chemstrap`. F5 overwrites the active slot (initially 1), F9 reloads it. One previous copy is kept as .bak. Save before closing or starting another game.
 - Reference opens a searchable index of all 118 elements by name, symbol and atomic number plus starter materials. See [IUPAC](https://iupac.org/what-we-do/periodic-table-of-elements/). The blue training dye is fictional. This first model tracks a fixed order, not general chemical reactions.
@@ -18,6 +19,8 @@ The design below describes the target game. The current build uses Java2D protot
 ChemStrap is a single-player, top-down 2D chemistry game. The player manages a laboratory from above, solves experiments, automates successful processes, and runs a business. The visual direction is realistic illustrated 2D. Content mods are part of the first playable build.
 
 ## Confirmed design decisions
+
+Use laboratory white (#ECEFF1) and industrial green (#46C878) for industrial controls, white ceramic floor tiles and brushed stainless steel housings with machine-specific materials. Players choose pipe materials and colors.
 
 | System | Player choice |
 | --- | --- |

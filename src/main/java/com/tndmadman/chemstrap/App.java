@@ -177,7 +177,7 @@ public class App extends JPanel {
         for(int i=0;i<labels.length;i++)button(labels[i],62,172+59*i,354,48,i==(lab==null&&!hasSave()?1:0),actions[i]);
         txt("FIRST CONTRACT",550,108,15,LABEL);txt("The cloudy shipment",548,157,36,INK);
         txt("Separate the grit. Keep the dissolved dye.",550,193,20,MUTED);
-        pipe(646,380,1082,380,true);
+        pipe(646,380,1082,380,true,-1);
         for(int i=0;i<3;i++)machine(646+i*218,380,i,2.38,i==0?.94:.65,false);
         txt("Feed tank",597,512,18,INK);txt("Filter",835,512,18,INK);txt("Receiver",1035,512,18,INK);
         txt("Build a production line in your garage.",550,609,20,INK);
@@ -185,12 +185,52 @@ public class App extends JPanel {
         button("Browse encyclopedia",550,678,230,45,false,this::catalog);
     }
     boolean hasSave(){return Files.exists(path(1))||Files.exists(path(2))||Files.exists(path(3));}
-    void pipe(int x,int y,int u,int v,boolean flow){
-        GeneralPath p=new GeneralPath();p.moveTo(x,y);p.lineTo(u,y);p.lineTo(u,v);
-        for(int i=0;i<3;i++){
-            g.setStroke(new BasicStroke(14-4*i,1,1));
-            g.setColor(color(i==0?0x172832:i==1?0x91a4a7:0x3c5862));g.draw(p);
+    void pipeSettings(){
+        JPanel rows=new JPanel(new GridLayout(0,4,10,8));
+        int[] tint=lab.tint.clone();
+        ArrayList<JComboBox<Lab.Pipe>> materials=new ArrayList<>();
+        for(int i=0;i<2;i++){
+            int n=i;
+            rows.add(new JLabel(Lab.TOOLS[i]+" → "+Lab.TOOLS[i+1]));
+            JComboBox<Lab.Pipe> choices=new JComboBox<>(Lab.Pipe.values());
+            choices.setSelectedItem(lab.pipes[i]);materials.add(choices);rows.add(choices);
+            JButton paint=new JButton(),reset=new JButton("Natural finish");
+            Runnable refresh=()->{
+                Lab.Pipe m=(Lab.Pipe)choices.getSelectedItem();
+                int rgb=tint[n]<0?m.rgb:tint[n];
+                Color c=color(rgb);
+                paint.setBackground(c);paint.setOpaque(true);
+                paint.setForeground(c.getRed()*3+c.getGreen()*6+c.getBlue()>1450?Color.BLACK:Color.WHITE);
+                paint.setText(String.format("Color #%06X",rgb));
+            };
+            choices.addActionListener(e->refresh.run());
+            paint.addActionListener(e->{
+                Color picked=JColorChooser.showDialog(this,"Pipe color",paint.getBackground());
+                if(picked!=null){tint[n]=picked.getRGB()&0xffffff;refresh.run();}
+            });
+            reset.addActionListener(e->{tint[n]=-1;refresh.run();});
+            refresh.run();rows.add(paint);rows.add(reset);
         }
+        if(JOptionPane.showConfirmDialog(this,rows,"Pipe finishes",JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION){
+            for(int i=0;i<2;i++){
+                lab.pipes[i]=(Lab.Pipe)materials.get(i).getSelectedItem();
+                lab.tint[i]=tint[i];
+            }
+        }
+    }
+    void pipe(int x,int y,int u,int v,boolean flow,int index){
+        Lab.Pipe m=index<0?Lab.Pipe.STEEL:lab.pipes[index];
+        Color base=color(index<0||lab.tint[index]<0?m.rgb:lab.tint[index]);
+        GeneralPath p=new GeneralPath();p.moveTo(x,y);p.lineTo(u,y);p.lineTo(u,v);
+        Color face=m==Lab.Pipe.GLASS?new Color(base.getRed(),base.getGreen(),base.getBlue(),135):base;
+        g.setStroke(new BasicStroke(16,1,1));
+        g.setColor(m==Lab.Pipe.GLASS?new Color(45,77,84,110):base.darker().darker());g.draw(p);
+        g.setStroke(new BasicStroke(12,1,1));g.setColor(face);g.draw(p);
+        g.translate(-3,-3);
+        g.setStroke(new BasicStroke(m==Lab.Pipe.PVC?4:2,1,1));
+        g.setColor(new Color(255,255,255,switch(m){case GLASS->220;case PVC->55;case STEEL->175;case COPPER->120;}));
+        g.draw(p);g.translate(3,3);
         if(flow){
             g.setStroke(new BasicStroke(4,1,1,10,new float[]{9,14},23-(lab==null?0:lab.ticks*3%23)));
             g.setColor(color(BLUE));g.draw(p);
@@ -199,11 +239,22 @@ public class App extends JPanel {
     }
     void machine(int x,int y,int n,double z,double fill,boolean selected){
         AffineTransform t=g.getTransform();g.translate(x,y);g.scale(z,z);
-        box(-30,-27,68,66,0x17282c,15);
+        g.setColor(new Color(22,40,45,60));g.fillRoundRect(-31,-29,70,69,14,14);
         box(-34,-34,68,68,selected?GREEN:0x50636a,14);
-        box(-31,-31,62,62,0x243640,12);
-        for(int a:new int[]{-26,26})for(int b:new int[]{-26,26})box(a-2,b-2,4,4,0xc6d1cd,4);
+        Shape surface=new RoundRectangle2D.Double(-31,-31,62,62,n==1?5:14,n==1?5:14);
+        g.setPaint(new LinearGradientPaint(-31,-12,31,12,new float[]{0,.18f,.48f,.75f,1},
+            new Color[]{color(0x89979c),color(0xf4f7f7),color(0x9daeb5),color(0xe0e6e9),color(0x71848e)}));
+        g.fill(surface);
+        Shape old=g.getClip();g.clip(surface);
+        g.setStroke(new BasicStroke(.35f));
+        for(int k=-30;k<31;k++){
+            g.setColor(new Color(38,55,62,20+Math.floorMod(k*41,62)));
+            g.drawLine(-31,k,31,k);
+        }
+        g.setStroke(new BasicStroke(1));g.setClip(old);
+        for(int a:new int[]{-26,26})for(int b:new int[]{-26,26})box(a-2,b-2,4,4,0x45565d,4);
         g.setPaint(new GradientPaint(-24,-26,color(0xf0f3e9),17,23,color(0x657780),true));g.fillOval(-29,-29,58,58);
+        g.setColor(color(n==2?0x9ad6e2:n==1?0x886b41:0x465862));g.drawOval(-27,-27,54,54);
         g.setColor(color(0x263a43));g.fillOval(-24,-24,48,48);
         Shape clip=g.getClip();g.clip(new Ellipse2D.Double(-21,-21,42,42));
         if(n==1){
@@ -215,6 +266,10 @@ public class App extends JPanel {
             g.fillRect(-21,21-height,42,height);
             if(n==0)for(int i=0;i<18;i++)box((i*13%36)-18,22-height+i*7%34,2,2,0xe9ce89,2);
             if(height>0)box(-21,21-height,42,1,0xb1efff,0);
+        }
+        if(n==2){
+            g.setColor(new Color(211,245,255,66));g.fillOval(-21,-21,42,42);
+            for(int k=-10;k<=10;k+=5)box(11,k,k%10==0?8:4,1,0xffffff,0);
         }
         g.setClip(clip);g.setColor(new Color(255,255,255,125));g.drawArc(-19,-19,38,38,72,76);
         box(-12,17,24,13,0x172a31,5);txt(new String[]{"IN","F","OUT"}[n],n==2?-10:-6,27,10,0xf3f7ee);
@@ -228,11 +283,13 @@ public class App extends JPanel {
         g.translate(476+dx,425+dy);g.scale(zoom*.92,zoom*.92);
         for(int i=0;i<80;i++){
             int x=i%10*80-400,y=i/10*80-320;
-            int c=(i*47%11)*0x010101+0x49585c;
-            box(x,y,grid?79:80,grid?79:80,grid?c:0x505f63,0);
-            if(grid){box(x+4,y+4,2,2,0x728084,0);box(x+75,y+75,2,2,0x344750,0);}
+            box(x,y,81,81,grid?0xadb9bc:0xf5f6f4,0);
+            int inset=grid?1:0;
+            g.setPaint(new GradientPaint(x,y,Color.WHITE,x+46,y+80,color(0xe6eaeb+(i*7%5)*0x010101)));
+            g.fillRoundRect(x+inset,y+inset,80-2*inset,80-2*inset,inset*4,inset*4);
+            if(grid){box(x+3,y+2,74,2,0xffffff,2);box(x+3,y+77,74,1,0xd3dadc,1);}
         }
-        for(int i=0;i<2;i++)if(lab.linked[i])pipe(x(i),y(i),x(i+1),y(i+1),lab.running);
+        for(int i=0;i<2;i++)if(lab.linked[i])pipe(x(i),y(i),x(i+1),y(i+1),lab.running,i);
         for(int i=0;i<3;i++)if(lab.pos[i]>=0)machine(x(i),y(i),i,1,i==0?1-lab.ticks/160.0:lab.ticks/160.0*lab.volume()/3,port==i);
         int c=cell();
         if(c>=0&&tool>=0&&!lab.running&&!lab.ready){
@@ -281,7 +338,8 @@ public class App extends JPanel {
         button("Settings",1104,656,130,43,false,this::settings);
         for(int i=0;i<4;i++){int n=i;button(i==3?"Link ports":(i+1)+"  "+Lab.TOOLS[i],24+i*154,742,146,43,tool==i,()->choose(n));}
         button("Inspect",642,742,108,43,tool==-1,this::cancel);
-        txt("Wheel zoom   /   Middle drag pan   /   Space pause",784,770,16,MUTED);
+        button("Pipe finishes",761,742,144,43,false,this::pipeSettings);
+        txt("Wheel zoom   /   Middle drag   /   Space pause",919,770,14,MUTED);
         box(88,82,770,40,0xced8da,6);box(88,82,6,40,GREEN,2);txt(message,102,108,16,INK);
     }
     protected void paintComponent(Graphics gr){
