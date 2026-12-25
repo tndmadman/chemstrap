@@ -28,6 +28,9 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Utilities | Unlimited electricity and water, billed by usage at regional rates |
 | Inventory | One global inventory shared across all owned properties |
 | Storage | Container capacity, material compatibility, temperature changes, pressure changes, contamination, evaporation, degradation over time and individual batch tracking |
+| Chemical encyclopedia | Chemical names and formulas, molecular structures, periodic table, physical properties, educational reaction equations, hazard classifications and discovery history |
+| Equipment customization | Upgradeable equipment tiers, interchangeable modules and custom equipment assembled from game components |
+| Interface | Chemical encyclopedia, equipment inspector, live production graphs, financial dashboard, regional map, research tree, automation editor, material flow overlay and incident and notification log |
 
 ## Proposed implementation
 
@@ -72,6 +75,10 @@ All modes use the same simulation and content definitions.
 
 ## Presentation and controls
 
+Let players open the encyclopedia from a known material in the inspector. Keep unidentified samples anonymous until the selected difficulty permits identification. Label fictional content clearly.
+
+Use the inspector to preview tier upgrades, swap compatible modules and assemble custom equipment. Show changes in capacity, utility use and cost before purchase. Let players follow an incident to the affected machine, trace its connections on the material flow overlay and review its production history.
+
 Use illustrated overhead equipment with consistent light, contact shadows, visible tank levels, moving flow indicators, and distinct silhouettes. Keep labels readable at different zoom levels. Show quality with numbers and icons as well as color.
 
 Pan with middle drag or WASD, zoom at the pointer with the wheel, click to inspect or place, R to rotate, and Escape to cancel. A build palette sits along the bottom. Selecting a machine opens a side inspector. A bench view allows manual experiments without leaving the floor. Offer pause, 1×, 2×, 5× and 10×. Advance more fixed simulation steps at higher speeds so calculations stay consistent.
@@ -104,4 +111,6 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 9. Career settings and sourcing. Verify the opening ledger matches the selected balance. Trigger bankruptcy at each difficulty and check that the selected rules survive a reload. Obtain materials from each of the five sources and reconcile inventory and costs.
 10. Equipment and automation. Check that all eight equipment categories appear in the catalog. Test manual settings, sensor rules and PLC control separately. Verify that electricity and water remain available across properties under simultaneous demand.
 11. Billing and storage. Run identical loads at two different regional rates and compare ledger charges. Have two sites request the last batch at once and verify that neither stock nor charges are duplicated. Check capacity, compatibility, temperature, pressure, contamination, evaporation, degradation and batch history across a save and reload.
-12. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+12. Encyclopedia and equipment. Check all seven reference categories and confirm that links respect identification difficulty. Upgrade a machine, swap a module and assemble a custom unit. Verify that all three changes survive a reload.
+13. Interface. Open each of the nine panels or overlays. Follow an incident to a machine, compare flow with its live graph and verify that the financial dashboard reflects its operating costs.
+14. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
