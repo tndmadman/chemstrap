@@ -20,10 +20,19 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Starting funds | Players choose their starting balance. |
 | Bankruptcy | Difficulty settings determine what happens when the business goes bankrupt. |
 | Raw materials | Commercial suppliers, naturally occurring resources, recycling and waste recovery, player-operated extraction facilities, and regional trading markets |
+| Transfers | Materials move instantly between player-owned properties. |
+| Unattended properties | Production continues while the player views another site. Report problems to the player. |
+| Regional differences | Purchase price and usable space, local natural resources, electricity and water costs, distance to suppliers and customers, access to road, rail or shipping routes, local demand and selling prices |
 
 ## Proposed implementation
 
 The following mission, controls, technical choices, and milestones are proposals for playtesting.
+
+### Regional operations
+
+Show all six regional factors side by side before purchase. Use distance and transport access to calculate external trade costs while keeping transfers between owned sites instant. Show the resulting cost before the player accepts a trade.
+
+List incidents from every property in one panel. Each alert names the site, identifies the affected equipment and opens its location. Unaffected equipment continues running.
 
 ## First mission — The cloudy shipment
 
@@ -74,6 +83,6 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 5. Modes and art. Play the first campaign scenario, expand a career laboratory, and experiment in sandbox. Verify readability at common window sizes and zoom levels.
 6. Chemistry and identification. Test all nine properties with reference cases. Verify that difficulty controls what the inspector reveals and that analysis updates the notebook.
 7. Economy and failures. Exercise all three economy settings. Simulate a spill, trace contamination, account for spilled mass and charge cleanup costs once.
-8. Regional progression. Unlock a technology, buy a second property, switch sites and reload. Check that both sites retain their equipment and inventories. Verify pause freezes all sites and equal simulated durations produce matching results at every speed.
+8. Regional progression. Unlock a technology, buy a second property, switch sites and reload. Check that both sites retain their equipment and inventories. Compare the six regional factors across two properties. Transfer stock instantly and verify that the combined quantity stays constant. Trigger a fault at an unattended site and verify that the player receives an alert while unaffected equipment keeps producing. Verify pause freezes all sites and equal simulated durations produce matching results at every speed.
 9. Career settings and sourcing. Verify the opening ledger matches the selected balance. Trigger bankruptcy at each difficulty and check that the selected rules survive a reload. Obtain materials from each of the five sources and reconcile inventory and costs.
 10. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
