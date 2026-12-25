@@ -3,22 +3,39 @@
 
 ChemStrap is a single-player, top-down 2D chemistry game. The player manages a laboratory from above, solves experiments, automates successful processes, and runs a business. The visual direction is realistic illustrated 2D. Content mods are part of the first playable build.
 
+## Confirmed design decisions
+
+| System | Player choice |
+| --- | --- |
+| Construction | Place equipment on a grid. |
+| Connections | Route pipes, pumps and valves manually or use automatic connections. |
+| Chemistry | Simulate temperature, pressure, concentration, purity, pH, solubility, electrical conductivity, states of matter and conservation of mass. |
+| Starting location | Garage laboratory |
+| Economy | Configurable fixed prices, dynamic supply and demand, and customer contracts with competitive bidding |
+| Failures | Simulate accidents, spills, contamination and financial consequences. |
+| Research | Unlock technology through a technology tree. |
+| Identification | Configure difficulty from immediate identification to laboratory analysis of unknown samples. |
+| World | Buy multiple properties across a regional map. |
+| Time | Pause, 1×, 2×, 5× and 10× |
+
+## Proposed implementation
+
 The following mission, controls, technical choices, and milestones are proposals for playtesting.
 
 ## First mission — The cloudy shipment
 
-A customer orders three clear blue batches. The starter stock contains water, suspended grit, and a fictional soluble blue dye. The player can inspect a sample, pour a test batch, filter it, and compare the result against the order. An ordinary particle filter catches the grit while dissolved dye passes through. The notebook shows where each component went and labels the fictional dye.
+In the garage laboratory, a customer orders three clear blue batches. The starter stock contains water, suspended grit, and a fictional soluble blue dye. The player can inspect a sample, pour a test batch, filter it, and compare the result against the order. An ordinary particle filter catches the grit while dissolved dye passes through. The notebook shows where each component went and labels the fictional dye.
 
-The first accepted sample saves the player's settings as a production preset. Place a feed tank, filter, and collection tank on the same floor, connect their ports, and apply the preset. A second order asks for a lighter shade. Adding water changes the concentration and the volume. The player must account for available tank space and the cost of a second delivery.
+The first accepted sample saves the player's settings as a production preset. Place a feed tank, filter, and collection tank on the garage grid, connect their ports manually or automatically, and apply the preset. A second order asks for a lighter shade. Adding water changes the concentration and the volume. The player must account for available tank space and the cost of a second delivery.
 
 - The order panel shows remaining volume, acceptable dye concentration, clarity, payout, and estimated costs.
-- The inspector shows component amounts, flow direction, capacity, and the reason a machine stopped.
+- The inspector shows known component amounts and marks untested properties as unknown, flow direction, capacity, and the reason a machine stopped.
 - Failed batches can be reworked. A full tank pauses upstream transfer. No material silently disappears.
 - The first mission ends when the customer accepts three batches and the ledger shows revenue, costs, and profit. The second order tests whether players can use the same equipment for a new specification.
 
 ## Modes
 
-- Career starts with one bench and limited funds. Reinvest profits in floor space, instruments, and larger equipment.
+- Career starts in a garage laboratory with one bench and limited funds. Reinvest profits in floor space, instruments, and larger equipment. Unlock new tools through the technology tree and purchase additional sites on the regional map.
 - Sandbox opens the full catalog with optional costs and unlimited test supplies.
 - Campaign uses authored scenarios with constraints, optional hints, and replayable objectives. The first scenario teaches separation. Later scenarios introduce concentration, phase changes, and recycling.
 
@@ -28,7 +45,7 @@ All modes use the same simulation and content definitions.
 
 Use illustrated overhead equipment with consistent light, contact shadows, visible tank levels, moving flow indicators, and distinct silhouettes. Keep labels readable at different zoom levels. Show quality with numbers and icons as well as color.
 
-Pan with middle drag or WASD, zoom at the pointer with the wheel, click to inspect or place, R to rotate, and Escape to cancel. A build palette sits along the bottom. Selecting a machine opens a side inspector. A bench view allows manual experiments without leaving the floor. Support pause and time controls.
+Pan with middle drag or WASD, zoom at the pointer with the wheel, click to inspect or place, R to rotate, and Escape to cancel. A build palette sits along the bottom. Selecting a machine opens a side inspector. A bench view allows manual experiments without leaving the floor. Offer pause, 1×, 2×, 5× and 10×. Advance more fixed simulation steps at higher speeds so calculations stay consistent.
 
 ## Java project
 
@@ -49,13 +66,14 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 
 1. Build and content loader. A clean checkout launches from the batch file and Gradle. The example pack loads and a malformed pack produces an actionable error.
 2. Interactive bench. The player separates grit from dye, inspects the result, and saves a preset. Tests verify component totals and dilution.
-3. Production floor. Place, rotate, connect, and remove equipment. A full output pauses flow and resumes after space becomes available. Manual and automated batches give matching results.
+3. Production floor. Test grid placement, rotation, removal, manual routing and automatic connections. A full output pauses flow and resumes after space becomes available. Manual and automated batches give matching results.
 4. Business and persistence. Complete the first order, receive payment once, save mid-transfer, and resume with identical balances and material totals.
 5. Modes and art. Play the first campaign scenario, expand a career laboratory, and experiment in sandbox. Verify readability at common window sizes and zoom levels.
-6. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+6. Chemistry and identification. Test all nine properties with reference cases. Verify that difficulty controls what the inspector reveals and that analysis updates the notebook.
+7. Economy and failures. Exercise all three economy settings. Simulate a spill, trace contamination, account for spilled mass and charge cleanup costs once.
+8. Regional progression. Unlock a technology, buy a second property, switch sites and reload. Check that both sites retain their equipment and inventories. Verify pause freezes all sites and equal simulated durations produce matching results at every speed.
+9. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
 
-## Open design decisions
+## Open design decision
 
-- Should players build individual pipes and pumps or draw automatic connections between ports?
-- Should the bench reveal exact composition immediately or require tests to identify unknown samples?
 - Should career mode allow bankruptcy or offer recovery contracts?
