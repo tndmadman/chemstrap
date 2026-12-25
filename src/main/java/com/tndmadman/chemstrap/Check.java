@@ -74,6 +74,49 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void separation(Path dir)throws Exception{
+        App app=new App();app.setSize(1280,800);app.begin("Career",500);
+        Factory f=app.factory;var r=f.room();var sep=r.separation;
+        for(var k:Separation.Kind.values()){
+            int cell=425+2*k.ordinal();
+            app.tool=19;app.separator=k;app.click(cell);
+            var u=sep.units.get(cell);check(u!=null&&!r.stock.place(r,cell,Stock.Kind.GLASS));
+            for(int i=k.min;i<=k.max;i++){
+                u.setting=i;var s=u.split();
+                check(s.target()>=0&&s.target()<=k.grams&&s.impurity()>=0&&s.impurity()+s.condensate()<=1000-k.grams);
+                check(s.product()+s.residue()+s.condensate()==1000&&u.duration()>0);
+            }
+            u.setting=k.initial;check(u.start(app.lab)&&!u.start(app.lab));
+        }
+        app.lab.speed=0;f.tick();check(sep.units.get(425).elapsed==0);
+        app.lab.speed=1;r.power.grid=false;f.tick();check(sep.units.get(425).elapsed==0);
+        r.power.grid=true;f.tick();check(sep.units.get(425).elapsed==1&&r.power.gridWh>0);
+        var path=dir.resolve("separation.dat");f.save(path);f=Factory.load(path);
+        r=f.room();sep=r.separation;check(sep.units.size()==8&&sep.units.get(425).elapsed==1);
+        for(int i=0;i<600;i++)f.tick();
+        for(var u:sep.units.values()){
+            check(u.productPending&&u.residuePending&&(u.wattTicks>0||u.kind==Separation.Kind.FUNNEL));
+            check(u.collect(f,false,false)&&!u.collect(f,false,false)&&!u.start(f.active));
+            if(u.kind!=Separation.Kind.STILL)check(u.collect(f,true,false)&&!u.collect(f,true,false));
+        }
+        f.save(path);f=Factory.load(path);Files.delete(path);Files.delete(dir.resolve("separation.dat.bak"));r=f.room();sep=r.separation;
+        var still=sep.units.get(429);check(!still.collect(f,true,true)&&still.productPending&&!still.residuePending);
+        check(r.stock.place(r,460,Stock.Kind.GLASS));r.stock.bins.get(460).content=Stock.Content.WATER;
+        check(still.collect(f,true,true)&&r.stock.bins.get(460).amount==still.split().target());
+        var filter=sep.units.get(425);int clogged=filter.duration();
+        filter.pressure=90;check(filter.duration()<clogged);
+        for(int i=0;i<4&&filter.clog<100;i++){
+            check(filter.start(f.active));filter.tick(filter.duration());
+            check(filter.collect(f,true,false)&&filter.collect(f,false,false));
+        }
+        check(filter.clog==100&&!filter.start(f.active)&&filter.replace(f.active)&&filter.clog==0);
+        var panel=new SeparationPanel(f,425);panel.setting.setValue(15);check(filter.setting==15&&filter.split().impurity()==0);
+        panel.start.doClick(0);check(filter.running&&!panel.setting.isEnabled());
+        panel.setSize(1050,610);layout(panel);
+        var img=new BufferedImage(1050,610,BufferedImage.TYPE_INT_RGB);var g=img.createGraphics();panel.printAll(g);g.dispose();
+        ImageIO.write(img,"png",Path.of("build/separation.png").toFile());
+        app.zoom=2;render(app,"separators");
+    }
     static void storage(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",500);
         app.click(493);app.click(497);app.click(500);app.cancel();
@@ -313,12 +356,12 @@ public final class Check {
     static void automation(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",20);
         Path legacy=dir.resolve("version6.dat");
-        for(int version:new int[]{6,7,8,9,10,11,12,13}){
+        for(int version:new int[]{6,7,8,9,10,11,12,13,14}){
             try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
                 var r=app.factory.research;r.stored=version==13?1:0;
                 out.writeUTF("ChemStrap-Factory-"+version);if(version>=11)out.writeDouble(0);if(version>=10){out.writeUTF("VALLEY");out.writeDouble(0);}out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
                 out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
-                out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");if(version>=10)new Power().write(out);if(version>=11)new Water().write(out);if(version==13)new Gas().write(out);out.writeInt(1);
+                out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");if(version>=10)new Power().write(out);if(version>=11)new Water().write(out);if(version>=14)new Stock().write(out);if(version>=13)new Gas().write(out);out.writeInt(1);
                 out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
                 if(version>=7){
                     Automation previous=new Automation();previous.enabled=true;if(version==10)previous.water=17;previous.write(out);if(version>=8)previous.writeExtras(out);if(version>=9)previous.writeControls(out);if(version>=12)new Thermal().write(out);
@@ -619,7 +662,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                storage(dir);gases(dir);thermal(dir);water(dir);power(dir);controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                separation(dir);storage(dir);gases(dir);thermal(dir);water(dir);power(dir);controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -683,7 +726,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: containers, gases, thermal, water, power, PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: separation, containers, gases, thermal, water, power, PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

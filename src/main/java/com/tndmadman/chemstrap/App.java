@@ -70,6 +70,7 @@ public class App extends JPanel {
         bind("SPACE",()->{if(!menu){pause();}});
         bind("R",()->{if(!menu)ResearchPanel.open(this);});
         bind("I",()->{if(!menu)InventoryPanel.open(this,-1);});
+        bind("F",()->{if(!menu)SeparationPanel.open(this,-1);});
         bind("G",()->{if(!menu)GasPanel.open(this);});
         bind("T",()->{if(!menu)ThermalPanel.open(this);});
         bind("W",()->{if(!menu)WaterPanel.open(this);});
@@ -129,12 +130,13 @@ public class App extends JPanel {
         return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
     Stock.Kind vessel;
+    Separation.Kind separator;
     Gas.Part gasDevice;
     Thermal.Device heating;
     Water.Part plumbing;
     Power.Part electrical;
     Hardware.Unit installing;
-    void cancel(){vessel=null;gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void cancel(){separator=null;vessel=null;gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
@@ -169,6 +171,16 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        var separation=factory.room().separation;
+        if(tool==19&&separator!=null){
+            if(separation.place(factory.room(),c,separator)){cancel();message="Separator installed. Press F for controls.";}
+            else message="Choose a free tile inside the room.";
+            return;
+        }
+        if(separation.units.containsKey(c)){
+            if(tool==-1)SeparationPanel.open(this,c);
+            return;
+        }
         var stock=factory.room().stock;
         if(tool==18&&vessel!=null){
             if(stock.place(factory.room(),c,vessel)){cancel();message="Container installed. Press I to manage inventory.";}
@@ -528,6 +540,7 @@ public class App extends JPanel {
         room.water.draw(this,room);
         GasDrawing.draw(this,room.gas);
         InventoryPanel.draw(this,room);
+        SeparationPanel.draw(this,room);
         Lab current=lab;
         try{
             for(Lab other:room.lines)if(other!=current){
@@ -628,7 +641,8 @@ public class App extends JPanel {
     void play(){
         box(0,0,W,H,BG,0);floor();
         txt("CHEMSTRAP",24,44,23,LABEL);Factory.Room room=factory.room();
-        button("F"+room.floor+"  R"+room.number+"  /  Lines ("+room.lines.size()+")",202,16,204,42,false,()->factory.manage(this));
+        button("Lines ("+room.lines.size()+")",193,16,94,42,false,()->factory.manage(this));
+        button("Separate [F]",291,16,127,42,false,()->SeparationPanel.open(this,-1));
         txt(lab.sandbox()?"Unlimited":"$"+lab.cash,428,44,20,GOLD);
         for(int i=0;i<5;i++){int n=i;button(i==0?"II":Lab.SPEED[i]+"×",570+i*61,16,56,42,i==lab.speed,()->lab.speed=n);}
         button("Reference",886,16,105,42,false,this::catalog);
