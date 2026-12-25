@@ -44,7 +44,7 @@ public class App extends JPanel {
             public void mouseWheelMoved(MouseWheelEvent e){
                 mouseMoved(e);if(menu||!inside())return;
                 double old=zoom;zoom=Math.max(1,Math.min(3,zoom*Math.pow(1.12,-e.getPreciseWheelRotation())));
-                dx=mx-476-(mx-476-dx)*zoom/old;dy=my-425-(my-425-dy)*zoom/old;clamp();
+                dx=mx-476-(mx-476-dx)*zoom/old;dy=my-430-(my-430-dy)*zoom/old;clamp();
             }
         };
         addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
@@ -59,10 +59,10 @@ public class App extends JPanel {
     }
     double scale(){return Math.min(getWidth()/(double)W,getHeight()/(double)H);}
     double ox(){return (getWidth()-W*scale())/2;} double oy(){return (getHeight()-H*scale())/2;}
-    void clamp(){dx=Math.max(-400*(zoom-1),Math.min(400*(zoom-1),dx));dy=Math.max(-320*(zoom-1),Math.min(320*(zoom-1),dy));}
+    void clamp(){dx=Math.max(-440*(zoom-1),Math.min(440*(zoom-1),dx));dy=Math.max(-292*(zoom-1),Math.min(292*(zoom-1),dy));}
     boolean inside(){return mx>=24&&mx<928&&my>=134&&my<728;}
     int cell(){
-        int x=(int)Math.floor(((mx-476-dx)/(zoom*.92)+400)/80),y=(int)Math.floor(((my-425-dy)/(zoom*.92)+320)/80);
+        int x=(int)Math.floor(((mx-476-dx)/(zoom*.79)+400)/80),y=(int)Math.floor(((my-430-dy)/(zoom*.79)+320)/80);
         return x<0||y<0||x>=10||y>=8?-1:y*10+x;
     }
     void cancel(){tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
@@ -280,7 +280,8 @@ public class App extends JPanel {
     void floor(){
         Graphics2D orig=g;g=(Graphics2D)g.create();g.clipRect(24,132,904,596);
         box(24,76,904,652,0x263942,0);
-        g.translate(476+dx,425+dy);g.scale(zoom*.92,zoom*.92);
+        g.translate(476+dx,430+dy);g.scale(zoom*.79,zoom*.79);
+        Garage.draw(this);
         for(int i=0;i<80;i++){
             int x=i%10*80-400,y=i/10*80-320;
             box(x,y,81,81,grid?0xadb9bc:0xf5f6f4,0);
@@ -289,6 +290,7 @@ public class App extends JPanel {
             g.fillRoundRect(x+inset,y+inset,80-2*inset,80-2*inset,inset*4,inset*4);
             if(grid){box(x+3,y+2,74,2,0xffffff,2);box(x+3,y+77,74,1,0xd3dadc,1);}
         }
+        Garage.light(g);
         for(int i=0;i<2;i++)if(lab.linked[i])pipe(x(i),y(i),x(i+1),y(i+1),lab.running,i);
         for(int i=0;i<3;i++)if(lab.pos[i]>=0)machine(x(i),y(i),i,1,i==0?1-lab.ticks/160.0:lab.ticks/160.0*lab.volume()/3,port==i);
         int c=cell();
@@ -340,7 +342,8 @@ public class App extends JPanel {
         button("Inspect",642,742,108,43,tool==-1,this::cancel);
         button("Pipe finishes",761,742,144,43,false,this::pipeSettings);
         txt("Wheel zoom   /   Middle drag   /   Space pause",919,770,14,MUTED);
-        box(88,82,770,40,0xced8da,6);box(88,82,6,40,GREEN,2);txt(message,102,108,16,INK);
+        box(24,82,750,40,0xced8da,6);box(24,82,6,40,GREEN,2);txt(message,38,108,16,INK);
+        button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
     }
     protected void paintComponent(Graphics gr){
         super.paintComponent(gr);g=(Graphics2D)gr.create();g.translate(ox(),oy());g.scale(scale(),scale());

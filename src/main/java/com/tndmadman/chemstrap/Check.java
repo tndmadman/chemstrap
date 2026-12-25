@@ -29,7 +29,18 @@ public final class Check {
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
                 a.lab.pipes[1]=Lab.Pipe.PVC;
                 a.lab.tint[1]=0x46c878;
-                render(a,"garage");Path p=dir.resolve("slot.dat");a.lab.save(p);a.lab=Lab.load(p);
+                for(double z:new double[]{1,1.6,3}){
+                    a.zoom=z;
+                    for(int i=0;i<80;i++){
+                        a.dx=-(i%10*80-360)*(z-1)*.79;a.dy=-(i/10*80-280)*(z-1)*.79;
+                        a.mx=(int)Math.round(476+(i%10*80-360)*.79);
+                        a.my=(int)Math.round(430+(i/10*80-280)*.79);
+                        check(a.cell()==i);
+                    }
+                }
+                a.reset();a.mx=a.my=-1;
+                render(a,"garage");a.lab.wall=Lab.Wall.Brick;a.lab.wallColor=0x829473;Path p=dir.resolve("slot.dat");a.lab.save(p);a.lab=Lab.load(p);
+                check(a.lab.wall==Lab.Wall.Brick&&a.lab.wallColor==0x829473);
                 check(a.lab.pipes[0]==Lab.Pipe.COPPER&&a.lab.tint[0]==-1);
                 check(a.lab.pipes[1]==Lab.Pipe.PVC&&a.lab.tint[1]==0x46c878);
                 Path legacy=dir.resolve("legacy.dat");
@@ -42,6 +53,12 @@ public final class Check {
                 }
                 Lab old=Lab.load(legacy);
                 check(old.ticks==75&&old.pipes[0]==Lab.Pipe.STEEL&&old.tint[1]==-1);
+                check(old.wall==Lab.Wall.Painted);
+                byte[] v2=Files.readAllBytes(p);
+                v2[12]='2';
+                Files.write(legacy,java.util.Arrays.copyOf(v2,v2.length-11));
+                Lab second=Lab.load(legacy);
+                check(second.wall==Lab.Wall.Painted&&second.tint[1]==0x46c878);
                 Files.delete(legacy);
                 check(a.lab.ticks==90&&a.lab.cash==480);
                 for(int j=0;j<70;j++)a.tick();
@@ -59,7 +76,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, legacy saves");
+                System.out.println("PASS: catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

@@ -6,6 +6,8 @@ Download and extract this branch or clone the repository. Install a JDK 17 or la
 
 Choose **Campaign**. Click three empty floor tiles in order to place the feed tank, filter and receiver. Auto-link connects the stages. For manual connections, switch it off before placement and select each pair in Link ports mode. Press Start filtration, then Deliver batch. Complete three deliveries to finish. Career continues with dilution orders. Sandbox uses the same practice line without money limits.
 
+- Open **Wall finishes** above the garage. Choose a color and painted, ceramic, steel, concrete or brick finish. Confirm and save the game to keep it. Save format 3 reads versions 1 and 2, defaulting to painted laboratory white.
+- The room simulates warm 3000 K lighting visually. Outlets and cables, drains, ventilation, workbench and cabinets, windows and doors, gauges, safety signs and overhead lights are scenery outside the 80 playable cells. The lighting overlay leaves chemical samples unchanged.
 - Use **Pipe finishes** in the bottom toolbar to set stainless steel, copper, white PVC or glass separately for each connection. Click Color to apply a tint or Natural finish to reset it. Finishes are cosmetic. Old saves default to steel. Save in the updated version to retain changes. Older builds cannot read the new save format.
 - Wheel zooms into the garage. Middle drag pans. Keys 1–3 select machines. Right click cancels. Space pauses. Use Menu → Continue to resume.
 - Save and Load game use three slots under `~/.chemstrap`. F5 overwrites the active slot (initially 1), F9 reloads it. One previous copy is kept as .bak. Save before closing or starting another game.

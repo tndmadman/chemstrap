@@ -19,6 +19,9 @@ final class Lab {
     }
     final Pipe[] pipes={Pipe.STEEL,Pipe.STEEL};
     final int[] tint={-1,-1};
+    enum Wall { Painted, Ceramic, Steel, Concrete, Brick }
+    Wall wall=Wall.Painted;
+    int wallColor=0xeceff1;
     final String mode;
     int cash, sold, grit, ticks, speed=1, extra;
     boolean running, ready;
@@ -60,12 +63,13 @@ final class Lab {
         Files.createDirectories(p.getParent());
         Path temp=Files.createTempFile(p.getParent(),"lab",".tmp");
         try(DataOutputStream d=new DataOutputStream(Files.newOutputStream(temp))){
-            d.writeUTF("ChemStrap-2");d.writeUTF(mode);
+            d.writeUTF("ChemStrap-3");d.writeUTF(mode);
             for(int n:pos)d.writeInt(n);
             for(boolean b:linked)d.writeBoolean(b);
             for(int n:new int[]{cash,sold,grit,ticks,speed,extra})d.writeInt(n);
             d.writeBoolean(running);d.writeBoolean(ready);
             for(int i=0;i<2;i++){d.writeUTF(pipes[i].name());d.writeInt(tint[i]);}
+            d.writeUTF(wall.name());d.writeInt(wallColor);
         }
         if(Files.exists(p))Files.copy(p,Path.of(p+".bak"),StandardCopyOption.REPLACE_EXISTING);
         Files.move(temp,p,StandardCopyOption.REPLACE_EXISTING);
@@ -73,18 +77,24 @@ final class Lab {
     static Lab load(Path p)throws IOException{
         try(DataInputStream d=new DataInputStream(Files.newInputStream(p))){
             String version=d.readUTF();
-            if(!"ChemStrap-1".equals(version)&&!"ChemStrap-2".equals(version))throw new IOException("Unknown save version");
+            if(!"ChemStrap-1".equals(version)&&!"ChemStrap-2".equals(version)&&!"ChemStrap-3".equals(version))throw new IOException("Unknown save version");
             Lab l=new Lab(d.readUTF(),0);
             for(int i=0;i<3;i++)l.pos[i]=d.readInt();
             for(int i=0;i<2;i++)l.linked[i]=d.readBoolean();
             l.cash=d.readInt();l.sold=d.readInt();l.grit=d.readInt();
             l.ticks=d.readInt();l.speed=d.readInt();l.extra=d.readInt();
             l.running=d.readBoolean();l.ready=d.readBoolean();
-            if(version.equals("ChemStrap-2"))for(int i=0;i<2;i++){
+            if(!version.equals("ChemStrap-1"))for(int i=0;i<2;i++){
                 try{l.pipes[i]=Pipe.valueOf(d.readUTF());}
                 catch(IllegalArgumentException ex){throw new IOException("Invalid pipe material",ex);}
                 l.tint[i]=d.readInt();
                 if(l.tint[i]<-1||l.tint[i]>0xffffff)throw new IOException("Invalid pipe color");
+            }
+            if(version.equals("ChemStrap-3")){
+                try{l.wall=Wall.valueOf(d.readUTF());}
+                catch(IllegalArgumentException ex){throw new IOException("Invalid wall finish",ex);}
+                l.wallColor=d.readInt();
+                if(l.wallColor<0||l.wallColor>0xffffff)throw new IOException("Invalid wall color");
             }
             if(l.speed<0||l.speed>=5||l.ticks<0||l.ticks>160||l.sold<0||l.extra<0||l.extra>1)
                 throw new IOException("Invalid save data");
