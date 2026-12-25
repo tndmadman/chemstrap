@@ -141,7 +141,7 @@ final class Research {
         double result=0;
         for(var room:site.rooms){
             result+=stationRate(room);
-            for(var l:room.lines)if(l.assigned)result+=rate(room)+bonuses[3]/20.;
+            for(var l:room.lines)if(l.assigned&&!l.automation.hardware.stopped)result+=rate(room)+bonuses[3]/20.;
         }
         return result;
     }
@@ -245,12 +245,12 @@ final class Research {
         return store(site.active);
     }
     boolean store(Lab l){
-        if(!l.ready||l.extra!=0||stored>=capacity())return false;
+        if(l.automation.hardware.stopped||!l.ready||l.extra!=0||stored>=capacity())return false;
         stored++;l.clear();return true;
     }
     boolean retrieve(){
         Lab l=site.active;
-        if(stored==0||l.build.locked()||l.pos[2]<0||l.complete())return false;
+        if(l.automation.hardware.stopped||stored==0||l.build.locked()||l.pos[2]<0||l.complete())return false;
         stored--;l.ticks=160;l.ready=true;l.extra=0;return true;
     }
     String blocked(Tech t){

@@ -17,7 +17,8 @@ final class AutomationPanel extends JPanel {
     final JSpinner threshold=new JSpinner(new SpinnerNumberModel(1,0,Integer.MAX_VALUE,1));
     final JCheckBox enabled=new JCheckBox("Enable automatic actions and spending");
     final Ladder ladder=new Ladder(this);
-    final JCheckBox both=new JCheckBox("AND");
+    final JCheckBox both=new JCheckBox("2nd");
+    final JComboBox<Gate> gate=new JComboBox<>(Gate.values());
     final JComboBox<Sensor> sensor2=new JComboBox<>(Sensor.values());
     final JComboBox<Op> op2=new JComboBox<>(Op.values());
     final JSpinner value2=new JSpinner(new SpinnerNumberModel(1,0,Integer.MAX_VALUE,1));
@@ -57,7 +58,7 @@ final class AutomationPanel extends JPanel {
         gas.addActionListener(e->{plc.gas=gas.isSelected();refresh();});
         leak.addActionListener(e->{plc.leak=leak.isSelected();refresh();});
         top.add(switches);top.add(state);
-        top.add(new JLabel("* Game estimate    •    Green = true    •    Drag rows to reorder or output nodes to swap connections. Edits disable automation."));
+        top.add(new JLabel("* Game estimate    •    Active color = true    •    Drag rows to reorder or output nodes to swap connections. Edits disable automation."));
         add(top,BorderLayout.NORTH);
         JPanel live=new JPanel(new GridLayout(0,1,0,4));live.setOpaque(false);
         for(Sensor s:Sensor.values()){
@@ -74,14 +75,14 @@ final class AutomationPanel extends JPanel {
             Rule selected=list.getSelectedValue();if(selected==null)return;
             sensor.setSelectedItem(selected.sensor());op.setSelectedItem(selected.op());
             threshold.setValue(selected.value());action.setSelectedItem(selected.action());
-            Contact second=selected.second();both.setSelected(second!=null);
+            Contact second=selected.second();both.setSelected(second!=null);gate.setSelectedItem(selected.gate());
             if(second!=null){sensor2.setSelectedItem(second.sensor());op2.setSelectedItem(second.op());value2.setValue(second.value());}
         });
         add(new JScrollPane(list));
         JPanel bottom=new JPanel(new GridLayout(3,1,0,7));bottom.setOpaque(false);
         JPanel edit=new JPanel(new GridLayout(1,4,7,0));edit.setOpaque(false);
         edit.add(sensor);edit.add(op);edit.add(threshold);edit.add(action);bottom.add(edit);
-        JPanel extra=new JPanel(new GridLayout(1,4,7,0));extra.add(sensor2);extra.add(op2);extra.add(value2);extra.add(both);
+        JPanel extra=new JPanel(new GridLayout(1,4,7,0));extra.add(sensor2);extra.add(op2);extra.add(value2);JPanel logic=new JPanel(new GridLayout(1,2));logic.add(both);logic.add(gate);extra.add(logic);
         bottom.add(extra);bottom.setPreferredSize(new Dimension(800,112));
         JPanel buttons=new JPanel(new GridLayout(1,6,7,0));buttons.setOpaque(false);
         for(String name:new String[]{"Add","Replace","Up","Down","Remove","Reset cycle"}){
@@ -90,7 +91,7 @@ final class AutomationPanel extends JPanel {
         bottom.add(buttons);add(bottom,BorderLayout.SOUTH);
         dark(this);
         for(JLabel reading:readings)reading.setBackground(new Color(0x2d373e));
-        for(JComboBox<?> box:new JComboBox<?>[]{sensor,sensor2,op,op2,action}){
+        for(JComboBox<?> box:new JComboBox<?>[]{sensor,sensor2,op,op2,action,gate}){
             box.setUI(new javax.swing.plaf.basic.BasicComboBoxUI(){
                 public void paintCurrentValueBackground(Graphics g,Rectangle bounds,boolean focus){
                     g.setColor(focus?new Color(App.LABEL):FACE);g.fillRect(bounds.x,bounds.y,bounds.width,bounds.height);
@@ -113,8 +114,8 @@ final class AutomationPanel extends JPanel {
     void drop(int from,int to,boolean output){
         if(output){
             Rule a=plc.rules.get(from),b=plc.rules.get(to);
-            plc.rules.set(from,new Rule(a.sensor(),a.op(),a.value(),b.action(),a.second()));
-            plc.rules.set(to,new Rule(b.sensor(),b.op(),b.value(),a.action(),b.second()));
+            plc.rules.set(from,new Rule(a.sensor(),a.op(),a.value(),b.action(),a.second(),a.gate()));
+            plc.rules.set(to,new Rule(b.sensor(),b.op(),b.value(),a.action(),b.second(),b.gate()));
         }else plc.rules.add(to,plc.rules.remove(from));
         stopEditing(to);
     }
@@ -122,8 +123,12 @@ final class AutomationPanel extends JPanel {
         int i=list.getSelectedIndex();
         if(i<0&&!name.equals("Add")&&!name.equals("Reset cycle"))return;
         try{threshold.commitEdit();if(both.isSelected())value2.commitEdit();}catch(java.text.ParseException ex){state.setText("Enter a nonnegative whole number.");return;}
+        Gate logic=(Gate)gate.getSelectedItem();
+        if((name.equals("Add")||name.equals("Replace"))&&!both.isSelected()&&(logic==Gate.OR||logic==Gate.XOR)){
+            JOptionPane.showMessageDialog(this,"Select 2nd to use two inputs.");return;
+        }
         Rule rule=new Rule((Sensor)sensor.getSelectedItem(),(Op)op.getSelectedItem(),(Integer)threshold.getValue(),(Action)action.getSelectedItem(),
-            both.isSelected()?new Contact((Sensor)sensor2.getSelectedItem(),(Op)op2.getSelectedItem(),(Integer)value2.getValue()):null);
+            both.isSelected()&&logic!=Gate.NOT?new Contact((Sensor)sensor2.getSelectedItem(),(Op)op2.getSelectedItem(),(Integer)value2.getValue()):null,logic);
         switch(name){
             case "Add" -> {
                 if(plc.rules.size()>=64){state.setText("64 rules maximum");return;}
@@ -146,7 +151,7 @@ final class AutomationPanel extends JPanel {
     }
     void refresh(){
         list.repaint();
-        state.setText((!plc.enabled||plc.alarm.isEmpty()?"":plc.alarm+"    /    ")+"Controller   /   "+(line.build.room.site.active.speed==0?"Paused":plc.status));
+        state.setText(plc.hardware.stopped?"EMERGENCY STOP   /   Reset in PLC tools":(!plc.enabled||plc.alarm.isEmpty()?"":plc.alarm+"    /    ")+"Controller   /   "+(line.build.room.site.active.speed==0?"Paused":plc.status));
         for(Sensor s:Sensor.values()){
             int v=s.read(line);
             readings[s.ordinal()].setText(s+"    "+(v<0?"—":s==Sensor.CASH&&line.sandbox()?"Unlimited":v));

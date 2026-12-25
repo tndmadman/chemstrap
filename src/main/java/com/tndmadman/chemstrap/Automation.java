@@ -4,12 +4,15 @@ import java.io.*;
 import java.util.*;
 
 final class Automation {
+    final PlcProgram program=new PlcProgram();
+    final Hardware hardware=new Hardware();
+    int rate(Lab l){return hardware.stopped?0:l.build.room.speedPercent()*(enabled?program.speed:100)/100;}
     enum Sensor {
         IDLE("Idle (1=yes)"), VOLUME("Receiver (L)"), DYE("Dye (g/L)"), TARGET("Order (g/L)"),
         MATCH("Order matched (1=yes)"), CASH("Site cash ($)"), GRIT("Grit (g)"), SALES("Delivered"), SPACE("Free slots"),
         TEMP("Temperature °C *"), PRESSURE("Gauge kPa *"), PH("pH ×10 *"), CONDUCT("Conductivity µS/cm *"),
         LEVEL("Receiver level %"), FLOW("Flow mL/s"), PURITY("Dye purity % *"), GAS("Gas test"), LEAK("Leak test"),
-        WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L");
+        WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
         final String label;
         Sensor(String label){this.label=label;}
         public String toString(){return label;}
@@ -31,13 +34,15 @@ final class Automation {
                 case PH -> liquid?70:-1;
                 case CONDUCT -> liquid?600/l.volume():-1;
                 case LEVEL -> l.ticks*l.volume()*100/480;
-                case FLOW -> l.running?(int)Math.round(250*l.build.room.speedPercent()/100.):0;
+                case FLOW -> l.running?(int)Math.round(250*l.automation.rate(l)/100.):0;
                 case PURITY -> liquid?100:-1;
                 case GAS -> l.automation.gas?1:0;
                 case LEAK -> l.automation.leak?1:0;
                 case WEAR -> wear;
                 case VIBRATION -> l.running?10+wear:0;
                 case ENERGY -> (int)Math.min(Integer.MAX_VALUE,l.automation.wattTicks/72000);
+                case CH0,CH1,CH2,CH3,CH4,CH5,CH6,CH7 -> l.automation.hardware.channel(l,ordinal()-CH0.ordinal());
+                case R0,R1,R2,R3,R4,R5,R6,R7 -> (int)l.automation.program.memory[ordinal()-R0.ordinal()][0];
                 case WATER -> l.automation.water;
                 case SPACE -> site.research.capacity()-site.research.stored;
             };
@@ -55,10 +60,18 @@ final class Automation {
         }
         public String toString(){return sensor+" "+op+" "+value;}
     }
-    record Rule(Sensor sensor,Op op,int value,Action action,Contact second){
+    enum Gate { AND, OR, NOT, XOR }
+    record Rule(Sensor sensor,Op op,int value,Action action,Contact second,Gate gate){
+        Rule(Sensor s,Op o,int v,Action a,Contact c){this(s,o,v,a,c,Gate.AND);}
         Rule(Sensor s,Op o,int v,Action a){this(s,o,v,a,null);}
         Contact first(){return new Contact(sensor,op,value);}
-        boolean matches(Lab l){return first().matches(l)&&(second==null||second.matches(l));}
+        boolean matches(Lab l){
+            boolean x=first().matches(l);
+            if(gate==Gate.NOT)return sensor.read(l)>=0&&!x;
+            if(second==null)return x;
+            boolean y=second.matches(l);
+            return switch(gate){case AND->x&&y;case OR->x||y;case XOR->x^y;case NOT->!x;};
+        }
         public String toString(){return first()+(second==null?"":" AND "+second)+" → "+action;}
     }
     static final List<Rule> CYCLE=List.of(new Rule(Sensor.IDLE,Op.EQ,1,Action.START),
@@ -120,6 +133,18 @@ final class Automation {
             if(!issue.equals(lastIssue))site.research.log(issue+"   •   F"+room.floor+" R"+room.number+" Line "+(room.lines.indexOf(l)+1));
         }
         lastIssue=issue;
+    }
+    void writeControls(DataOutputStream out)throws IOException{
+        for(Rule rule:rules)out.writeUTF(rule.gate.name());
+        program.write(out);hardware.write(out);
+    }
+    void readControls(DataInputStream in)throws IOException{
+        try{
+            for(int i=0;i<rules.size();i++){
+                Rule r=rules.get(i);rules.set(i,new Rule(r.sensor,r.op,r.value,r.action,r.second,Gate.valueOf(in.readUTF())));
+            }
+            program.read(in);hardware.read(in);
+        }catch(IllegalArgumentException e){throw new IOException("Invalid PLC settings",e);}
     }
     void writeExtras(DataOutputStream out)throws IOException{
         out.writeLong(wattTicks);out.writeInt(water);

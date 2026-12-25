@@ -123,8 +123,9 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*SCALE)+HALF)/80),y=(int)Math.floor(((my-430-dy)/(zoom*SCALE)+HALF)/80);
         return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
-    void cancel(){if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
-    void choose(int n){lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
+    Hardware.Unit installing;
+    void cancel(){installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
         Construction b=lab.build;
@@ -158,6 +159,24 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        if(tool==12&&installing!=null){
+            if(lab.automation.hardware.place(lab,c,installing)){cancel();message="Control device installed.";}
+            else message="Choose a free tile inside this room.";
+            return;
+        }
+        for(Lab owner:factory.room().lines){
+            var device=owner.automation.hardware.units.get(c);
+            if(device==null)continue;
+            if(tool==13){
+                owner.automation.hardware.units.remove(c);factory.room().plan(true);cancel();message="Device removed.";return;
+            }
+            if(tool==-1||device.type()==Hardware.Device.STOP){
+                if(owner!=lab){factory.focus(owner);showLine(factory);cancel();}
+                owner.automation.hardware.operate(this,device);
+            }
+            return;
+        }
+        if(tool==13)return;
         if(lab.assigned&&tool!=-1){message="Release the research filter to edit this line.";return;}
         int n=lab.at(c);
         if(n<0&&tool==-1)for(Lab other:factory.room().lines)if(other!=lab&&other.at(c)>=0){
@@ -453,6 +472,7 @@ public class App extends JPanel {
             }
         }finally{lab=current;}
         drawLine(focused);
+        for(Lab owner:room.lines)owner.automation.hardware.draw(this,owner);
     }
     void roomFittings(Factory.Room room,int w,int h){
         Graphics2D base=g;g=(Graphics2D)g.create();
@@ -570,7 +590,8 @@ public class App extends JPanel {
         txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
         String status=lab.assigned?"Research in progress":lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
         txt(status,964,483,19,INK);box(964,499,270,7,0xb2bfc2,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
-        if(lab.assigned)button("Release research filter",964,533,270,48,true,()->factory.research.assign(lab));
+        if(lab.automation.hardware.stopped)button("STOPPED   /   Reset",964,533,270,48,false,()->lab.automation.hardware.stopped=false);
+        else if(lab.assigned)button("Release research filter",964,533,270,48,true,()->factory.research.assign(lab));
         else if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
         else if(lab.ready){
             if(lab.extra==lab.target())button("Deliver batch",964,533,270,48,true,()->{lab.ship();message=lab.complete()?"Campaign complete. Three batches delivered.":"Delivered! Total shipments: "+lab.sold;});

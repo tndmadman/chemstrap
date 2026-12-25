@@ -78,6 +78,10 @@ final class Factory {
             boolean[][] taken=new boolean[3][Construction.CELLS];
             ArrayList<int[][]> results=new ArrayList<>();
             for(Lab l:lines){
+                for(int c:l.automation.hardware.units.keySet()){
+                    if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
+                    occupied[c]=true;
+                }
                 Construction b=l.build;
                 for(int i=0;i<b.size();i++){
                     var u=b.unit(i);
@@ -157,7 +161,11 @@ final class Factory {
             research.progress+=(long)steps*research.stationRate(r);generating=true;
         }
         for(Room r:rooms)for(Lab l:r.lines){
-            if(l.automation.enabled)l.automation.scan(l);
+            if(l.automation.hardware.stopped)continue;
+            if(l.automation.enabled){
+                if(!l.assigned&&!l.complete())l.automation.program.run(l,steps);
+                l.automation.scan(l);
+            }
             if(l.assigned){
                 generating=true;
                 research.progress+=(long)steps*research.rate(r);
@@ -167,7 +175,7 @@ final class Factory {
             }
             if(l.running){
                 l.automation.meter(steps);
-                l.fraction+=steps*r.speedPercent();
+                l.fraction+=steps*l.automation.rate(l);
                 while(l.fraction>=100&&l.running){l.fraction-=100;l.step();}
                 if(!l.running)l.fraction=0;
             }
@@ -177,7 +185,7 @@ final class Factory {
     String label(Lab l){
         Room r=l.build.room;
         return r+"   /   Line "+(r.lines.indexOf(l)+1)+"    •    "+
-            (l.assigned?"Research":l.complete()?"Completed":l.ready?"Ready to deliver":l.running?(active.speed==0?"Paused":"Running"):
+            (l.automation.hardware.stopped?"STOPPED":l.assigned?"Research":l.complete()?"Completed":l.ready?"Ready to deliver":l.running?(active.speed==0?"Paused":"Running"):
              l.connected()?"Idle":"Building");
     }
     void manage(App app){
@@ -223,12 +231,12 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-8");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-9");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
                     out.writeBoolean(r.climate);out.writeUTF(r.station.name());out.writeInt(r.lines.size());
-                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);}
+                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);}
                 }
             }
             Lab.backup(p,tmp);
@@ -237,7 +245,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean metered=header.equals("ChemStrap-Factory-8");
+            boolean physical=header.equals("ChemStrap-Factory-9");
+            boolean metered=physical||header.equals("ChemStrap-Factory-8");
             boolean controlled=metered||header.equals("ChemStrap-Factory-7");
             boolean logged=controlled||header.equals("ChemStrap-Factory-6");
             boolean queued=logged||header.equals("ChemStrap-Factory-5");
@@ -273,6 +282,7 @@ final class Factory {
                     Lab l=Lab.read(in,in.readUTF());r.add(l);
                     if(controlled)l.automation.read(in);
                     if(metered)l.automation.readExtras(in);
+                    if(physical)l.automation.readControls(in);
                     if(fraction<0||fraction>=100||assigned&&(l.running||l.ready||l.pos[1]<0))throw new IOException("Invalid line state");
                     l.assigned=assigned;l.fraction=fraction;
                     if(selected)f.active=l;

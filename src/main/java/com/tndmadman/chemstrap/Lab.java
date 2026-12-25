@@ -46,7 +46,7 @@ final class Lab {
         return true;
     }
     boolean start(){
-        if(assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
+        if(automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
         if(!sandbox())cash-=batchCost();
         automation.water+=2;ticks=0;extra=0;running=true;return true;
     }
@@ -54,11 +54,11 @@ final class Lab {
         if(running && ++ticks==160){running=false;ready=true;grit+=5;}
     }
     boolean dilute(){
-        if(!ready||extra!=0)return false;
+        if(automation.hardware.stopped||!ready||extra!=0)return false;
         automation.water++;extra=1;return true;
     }
     boolean ship(){
-        if(!ready||extra!=target())return false;
+        if(automation.hardware.stopped||!ready||extra!=target())return false;
         if(!sandbox())cash+=price();
         sold++;clear();return true;
     }

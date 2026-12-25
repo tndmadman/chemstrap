@@ -12,6 +12,7 @@ final class Instruments {
     }
     static State state(Lab l,int n){
         if(l==null||l.pos[n]<0)return State.IDLE;
+        if(l.automation.hardware.stopped)return State.FAULT;
         if(l.assigned&&n==1&&l.speed>0)return State.RUNNING;
         if(l.running&&!l.connected())return State.FAULT;
         if((n<2&&!l.linked[n])||(n>0&&!l.linked[n-1]))return State.WARNING;

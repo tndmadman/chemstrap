@@ -139,6 +139,7 @@ final class ResearchPanel extends JPanel {
         JDialog d=new JDialog(SwingUtilities.getWindowAncestor(app),"ChemStrap   /   Research",Dialog.ModalityType.APPLICATION_MODAL);
         p.desk=new ResearchDesk(p);tabs.addTab("Queue & equipment",p.desk);
         p.controller=new AutomationPanel(p.line);tabs.addTab("Automation",p.controller);
+        PlcTools tools=new PlcTools(p.controller,d);tabs.addTab("PLC tools",tools);
         if(plc)tabs.setSelectedComponent(p.controller);
         d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(p.researchWindow());
         Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
@@ -146,5 +147,9 @@ final class ResearchPanel extends JPanel {
         d.getRootPane().registerKeyboardAction(e->d.dispose(),KeyStroke.getKeyStroke("ESCAPE"),WHEN_IN_FOCUSED_WINDOW);
         try{d.setVisible(true);}
         finally{labels.stop();refresh.stop();p.line.automation.gas=false;p.line.automation.leak=false;app.cancel();app.message=app.factory.label(app.lab);}
+        if(tools.install!=null||tools.remove){
+            app.tool=tools.remove?13:12;app.installing=tools.install;
+            app.message=tools.remove?"Click a control device to remove it.":"Place "+tools.install.type()+" on a free tile. Right click cancels.";
+        }
     }
 }

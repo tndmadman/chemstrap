@@ -74,22 +74,73 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void controls(Path dir)throws Exception{
+        App app=new App();app.setSize(1280,800);app.begin("Career",500);
+        app.click(493);app.click(497);app.click(500);
+        Lab l=app.lab;Factory site=app.factory;Automation plc=l.automation;
+        Hardware hw=plc.hardware;
+        var c=new Automation.Contact(Automation.Sensor.IDLE,Automation.Op.EQ,1);
+        for(var gate:Automation.Gate.values()){
+            var r=new Automation.Rule(c.sensor(),c.op(),1,Automation.Action.HOLD,c,gate);
+            check(r.matches(l)==(gate==Automation.Gate.AND||gate==Automation.Gate.OR));
+        }
+        plc.program.compile("SUB TEST\nCOUNT R0 IDLE\nEND\nCALL TEST\nTIMER R1 IDLE 1\nADD R2 R0 9\nPID R3 FLOW 100 0.5 0 0\nSPEED R3");
+        plc.enabled=true;plc.rules.clear();
+        for(int i=0;i<19;i++)site.tick();
+        check(Automation.Sensor.R1.read(l)==0);site.tick();
+        check(Automation.Sensor.R1.read(l)==1&&Automation.Sensor.R0.read(l)==1&&Automation.Sensor.R2.read(l)==10);
+        check(plc.program.speed==50);
+        try{plc.program.compile("CALL LOOP");throw new AssertionError();}catch(IllegalArgumentException expected){}
+        check(plc.program.speed==50);
+        var editor=new AutomationPanel(l);
+        var panel=new PlcTools(editor,null);panel.setSize(1080,540);layout(panel);
+        var image=new BufferedImage(1080,540,BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();panel.printAll(g);g.dispose();
+        ImageIO.write(image,"png",Path.of("build/tools.png").toFile());
+        int n=0;
+        for(var type:Hardware.Device.values()){
+            var u=new Hardware.Unit(type,Automation.Sensor.LEVEL,false,Hardware.Command.START);
+            check(!hw.place(l,493,u));check(hw.place(l,427+n*2,u));n++;
+        }
+        check(hw.place(l,441,new Hardware.Unit(Hardware.Device.SENSOR,Automation.Sensor.CASH,true,Hardware.Command.START)));
+        check(Automation.Sensor.CH0.read(l)==0&&Automation.Sensor.CH1.read(l)==500);
+        var cabinet=hw.units.remove(427);
+        check(Automation.Sensor.CH0.read(l)==-1&&Automation.Sensor.CH1.read(l)==500);
+        hw.units.put(427,cabinet);
+        hw.colors[0]=0x11aa22;
+        app.zoom=3;render(app,"hardware");
+        app.cancel();app.click(431);check(l.running);site.tick();check(l.fraction==10);
+        app.click(433);check(hw.stopped);
+        long before=plc.wattTicks;
+        Lab other=site.addLine();
+        var target=new AutomationPanel(other);
+        PlcTools.paste(target,PlcTools.copy(editor));
+        check(other.automation.hardware.units.isEmpty()&&other.automation.hardware.colors[0]==0x11aa22);
+        check(!other.automation.enabled&&other.automation.program.memory[0][0]==0);
+        site.tick();check(before==plc.wattTicks);
+        Path path=dir.resolve("controls.dat");site.save(path);site=Factory.load(path);Files.delete(path);
+        l=site.room().lines.get(0);plc=l.automation;hw=plc.hardware;
+        check(Automation.Sensor.CH0.read(l)==0&&Automation.Sensor.CH1.read(l)==480);
+        check(hw.units.size()==8&&hw.stopped&&hw.colors[0]==0x11aa22&&plc.program.memory[0][0]==1);
+        site.tick();check(before==plc.wattTicks);
+        hw.stopped=false;site.tick();check(before<plc.wattTicks);
+    }
     static void automation(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",20);
         Path legacy=dir.resolve("version6.dat");
-        for(int version:new int[]{6,7}){
+        for(int version:new int[]{6,7,8}){
             try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
                 var r=app.factory.research;
                 out.writeUTF("ChemStrap-Factory-"+version);out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
                 out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
                 out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");out.writeInt(1);
                 out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
-                if(version==7){
-                    Automation previous=new Automation();previous.enabled=true;previous.write(out);
+                if(version>=7){
+                    Automation previous=new Automation();previous.enabled=true;previous.write(out);if(version==8)previous.writeExtras(out);
                 }
             }
             Factory old=Factory.load(legacy);Files.delete(legacy);
-            check(old.active.automation.enabled==(version==7)&&old.active.cash==20);
+            check(old.active.automation.enabled==(version>=7)&&old.active.cash==20);
             check(old.active.automation.rules.equals(Automation.CYCLE)&&old.active.automation.water==0);
         }
 
@@ -381,7 +432,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -445,7 +496,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

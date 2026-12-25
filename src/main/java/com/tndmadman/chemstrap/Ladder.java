@@ -10,7 +10,7 @@ final class Ladder extends JComponent implements ListCellRenderer<Rule> {
     boolean nodes,selected;
     int row;
     Rule rule;
-    static final Color STEEL=new Color(0x92a5b1),ON=new Color(App.GREEN);
+    Color STEEL,ON;
     Ladder(AutomationPanel panel){
         editor=panel;
         JList<Rule> list=editor.list;
@@ -64,9 +64,11 @@ final class Ladder extends JComponent implements ListCellRenderer<Rule> {
         g.setFont(new Font("SansSerif",Font.BOLD,12));
         g.setColor(new Color(selected?0x33434e:row%2==0?0x20272d:0x252e34));g.fillRect(0,0,getWidth(),getHeight());
         g.setStroke(new BasicStroke(2));
+        Hardware hw=editor.plc.hardware;
+        STEEL=hw.color(Hardware.Signal.INACTIVE);ON=hw.color(Hardware.Signal.ACTIVE);
         g.setColor(selected?ON:STEEL);center(g,""+(row+1),17,50);
         boolean yes=rule.matches(editor.line);
-        g.setColor(STEEL);g.drawLine(37,0,37,92);g.drawLine(602,0,602,92);
+        g.setColor(hw.color(Hardware.digital(rule.sensor())?Hardware.Signal.DIGITAL:Hardware.Signal.ANALOG));g.drawLine(37,0,37,92);g.drawLine(602,0,602,92);
         int gap=nodes?95:7;
         g.drawLine(37,46,150-gap,46);
         g.setColor(rule.first().matches(editor.line)?ON:STEEL);
@@ -75,8 +77,11 @@ final class Ladder extends JComponent implements ListCellRenderer<Rule> {
             g.setColor(yes?ON:STEEL);g.drawLine(369+gap,46,484,46);
             contact(g,rule.second(),369);
         }
+        if(rule.second()!=null||rule.gate()==Gate.NOT){
+            g.setColor(Color.WHITE);center(g,rule.gate().name(),260,29);
+        }
         contact(g,rule.first(),150);
-        g.setColor(yes?ON:STEEL);
+        g.setColor(hw.wire(editor.plc,rule.sensor(),yes));
         if(nodes){
             g.drawRoundRect(484,23,103,46,12,12);g.fillOval(480,42,8,8);g.drawLine(587,46,602,46);
         }else{
