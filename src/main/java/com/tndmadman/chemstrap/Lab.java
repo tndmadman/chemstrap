@@ -45,17 +45,21 @@ final class Lab {
         if(tool!=0)linked[1]=false;
         return true;
     }
+    private void useWater(int liters){
+        automation.water+=liters;
+        if(build.room!=null&&build.room.site!=null)build.room.water.drawWater(build.room.site,liters);
+    }
     boolean start(){
-        if((build.room!=null&&!build.room.power.available())||automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
+        if((build.room!=null&&(!build.room.water.supply||!build.room.power.available()))||automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
         if(!sandbox())cash-=batchCost();
-        automation.water+=2;ticks=0;extra=0;running=true;return true;
+        useWater(2);ticks=0;extra=0;running=true;return true;
     }
     void step(){
         if(running && ++ticks==160){running=false;ready=true;grit+=5;}
     }
     boolean dilute(){
-        if(automation.hardware.stopped||!ready||extra!=0)return false;
-        automation.water++;extra=1;return true;
+        if((build.room!=null&&(!build.room.water.supply||!build.room.power.available()))||automation.hardware.stopped||!ready||extra!=0)return false;
+        useWater(1);extra=1;return true;
     }
     boolean ship(){
         if(automation.hardware.stopped||!ready||extra!=target())return false;

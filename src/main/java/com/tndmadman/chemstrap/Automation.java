@@ -6,13 +6,15 @@ import java.util.*;
 final class Automation {
     final PlcProgram program=new PlcProgram();
     final Hardware hardware=new Hardware();
-    int rate(Lab l){return hardware.stopped||!l.build.room.power.online?0:l.build.room.speedPercent()*(enabled?program.speed:100)/100;}
+    int rate(Lab l){return hardware.stopped||!l.build.room.power.online||!l.build.room.water.supply?0:Math.max(1,l.build.room.speedPercent()*(enabled?program.speed:100)*l.build.room.water.speed(l.build.room.site.region)/10000);}
     enum Sensor {
         IDLE("Idle (1=yes)"), VOLUME("Receiver (L)"), DYE("Dye (g/L)"), TARGET("Order (g/L)"),
         MATCH("Order matched (1=yes)"), CASH("Site cash ($)"), GRIT("Grit (g)"), SALES("Delivered"), SPACE("Free slots"),
         TEMP("Temperature °C *"), PRESSURE("Gauge kPa *"), PH("pH ×10 *"), CONDUCT("Conductivity µS/cm *"),
         LEVEL("Receiver level %"), FLOW("Flow mL/s"), PURITY("Dye purity % *"), GAS("Gas test"), LEAK("Leak test"),
-        WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
+        WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L"), W_TEMP("Water °C"), W_PRESS("Water kPa"), W_HARD("Hardness mg/L"),
+        W_TDS("Minerals mg/L"), W_PH("Water pH ×100"), W_EC("Water µS/cm"), W_DIRT("Impurity µg/L"),
+        W_GAS("Gas µg/L"), W_YIELD("Recovery %"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
         final String label;
         Sensor(String label){this.label=label;}
         public String toString(){return label;}
@@ -43,6 +45,14 @@ final class Automation {
                 case ENERGY -> (int)Math.min(Integer.MAX_VALUE,l.automation.wattTicks/72000);
                 case CH0,CH1,CH2,CH3,CH4,CH5,CH6,CH7 -> l.automation.hardware.channel(l,ordinal()-CH0.ordinal());
                 case R0,R1,R2,R3,R4,R5,R6,R7 -> (int)l.automation.program.memory[ordinal()-R0.ordinal()][0];
+                case W_TEMP,W_PRESS,W_HARD,W_TDS,W_PH,W_EC,W_DIRT,W_GAS,W_YIELD -> {
+                    Water.Quality q=l.build.room.water.output(site.region);
+                    yield (int)Math.round(switch(this){
+                        case W_TEMP->q.temp();case W_PRESS->q.pressure();case W_HARD->q.hardness();
+                        case W_TDS->q.minerals();case W_PH->100*q.ph();case W_EC->q.conductivity();
+                        case W_DIRT->1000*q.impurity();case W_GAS->1000*q.gases();default->100*q.recovery();
+                    });
+                }
                 case WATER -> l.automation.water;
                 case SPACE -> site.research.capacity()-site.research.stored;
             };
@@ -109,7 +119,8 @@ final class Automation {
             switch(rule.action){
                 case HOLD -> status="Held by rule";
                 case START -> {
-                    if(l.ready)issue="Warning: receiver occupied";
+                    if(!room.water.supply)issue="Warning: municipal inlet closed";
+                    else if(l.ready)issue="Warning: receiver occupied";
                     else if(!l.connected())issue="Fault: incomplete line";
                     else if(!l.start())issue="Warning: insufficient cash";
                 }

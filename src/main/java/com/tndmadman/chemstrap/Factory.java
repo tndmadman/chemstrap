@@ -25,6 +25,7 @@ final class Factory {
         final Kind kind;
         Factory site;
         final Power power=new Power();
+        final Water water=new Water();
         boolean climate;
         Research.Station station=Research.Station.NONE;
         int color(){return switch(kind){
@@ -76,6 +77,10 @@ final class Factory {
         // Plan all links together. Only publish new routes if every line fits.
         boolean plan(boolean publish){
             boolean[] occupied=new boolean[Construction.CELLS];
+            for(int c:water.cells.values()){
+                if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
+                occupied[c]=true;
+            }
             for(int c:power.cells.values()){
                 if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
                 occupied[c]=true;
@@ -119,7 +124,7 @@ final class Factory {
     }
     final ArrayList<Room> rooms=new ArrayList<>();
     Power.Region region=Power.Region.VALLEY;
-    double unbilled;
+    double unbilled,waterDue;
     Lab active;
     Factory(){}
     Factory(Lab l){
@@ -191,6 +196,8 @@ final class Factory {
                 if(!l.running)l.fraction=0;
             }
         }
+        int waterBill=(int)waterDue;
+        active.cash-=waterBill;waterDue-=waterBill;
         research.advance(steps,generating);
     }
     String label(Lab l){
@@ -242,11 +249,11 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-10");out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-11");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
-                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);out.writeInt(r.lines.size());
+                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);r.water.write(out);out.writeInt(r.lines.size());
                     for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);}
                 }
             }
@@ -256,7 +263,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean electricity=header.equals("ChemStrap-Factory-10");
+            boolean plumbing=header.equals("ChemStrap-Factory-11");
+            boolean electricity=plumbing||header.equals("ChemStrap-Factory-10");
             boolean physical=electricity||header.equals("ChemStrap-Factory-9");
             boolean metered=physical||header.equals("ChemStrap-Factory-8");
             boolean controlled=metered||header.equals("ChemStrap-Factory-7");
@@ -267,6 +275,10 @@ final class Factory {
             boolean modern=specialized||header.equals("ChemStrap-Factory-2");
             if(!modern&&!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
             Factory f=new Factory();
+            if(plumbing){
+                f.waterDue=in.readDouble();
+                if(!Double.isFinite(f.waterDue)||f.waterDue<0)throw new IOException("Invalid water bill");
+            }
             if(electricity){
                 try{f.region=Power.Region.valueOf(in.readUTF());}
                 catch(IllegalArgumentException e){throw new IOException("Invalid power region",e);}
@@ -292,6 +304,7 @@ final class Factory {
                 if(queued)try{r.station=Research.Station.valueOf(in.readUTF());}
                 catch(IllegalArgumentException ex){throw new IOException("Unknown research equipment",ex);}
                 if(electricity)r.power.read(in);
+                if(plumbing)r.water.read(in);
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");
                 for(int k=0;k<lines;k++){
@@ -302,6 +315,7 @@ final class Factory {
                     if(controlled)l.automation.read(in);
                     if(metered)l.automation.readExtras(in);
                     if(physical)l.automation.readControls(in);
+                    if(!plumbing){r.water.delivered+=l.automation.water;r.water.intake+=l.automation.water;}
                     if(fraction<0||fraction>=100||assigned&&(l.running||l.ready||l.pos[1]<0))throw new IOException("Invalid line state");
                     l.assigned=assigned;l.fraction=fraction;
                     if(selected)f.active=l;

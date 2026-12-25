@@ -69,6 +69,7 @@ public class App extends JPanel {
         bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
         bind("R",()->{if(!menu)ResearchPanel.open(this);});
+        bind("W",()->{if(!menu)WaterPanel.open(this);});
         bind("E",()->{if(!menu)PowerPanel.open(this);});
         bind("P",()->{if(!menu)ResearchPanel.open(this,true);});
         bind("L",()->{if(!menu)factory.manage(this);});
@@ -124,9 +125,10 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*SCALE)+HALF)/80),y=(int)Math.floor(((my-430-dy)/(zoom*SCALE)+HALF)/80);
         return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
+    Water.Part plumbing;
     Power.Part electrical;
     Hardware.Unit installing;
-    void cancel(){electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void cancel(){plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
@@ -161,6 +163,16 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        Water water=factory.room().water;
+        if(tool==15&&plumbing!=null){
+            if(water.place(factory.room(),plumbing,c)){cancel();message="Water device installed.";}
+            else message="Select a free tile inside this room.";
+            return;
+        }
+        if(water.cells.containsValue(c)){
+            if(tool==-1)WaterPanel.open(this);
+            return;
+        }
         var panel=factory.room().power;
         if(tool==14&&electrical!=null){
             if(panel.place(factory.room(),electrical,c)){cancel();message="Electrical device installed.";}
@@ -478,6 +490,7 @@ public class App extends JPanel {
             g.setStroke(new BasicStroke(focused?16:10));g.setColor(color(room.color()));g.drawRect(-w,-h,2*w,2*h);g.setStroke(new BasicStroke(1));
         }
         room.power.draw(this,room);
+        room.water.draw(this,room);
         Lab current=lab;
         try{
             for(Lab other:room.lines)if(other!=current){
@@ -600,11 +613,13 @@ public class App extends JPanel {
             txt(Lab.TOOLS[i],964,342+i*31,17,INK);
             txt(lab.pos[i]<0?"Place":lab.assigned&&i==1?"Study":i>0&&!lab.linked[i-1]?"Link":lab.running?(lab.speed==0?"Paused":"Running"):"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
         }
-        txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
+        txt("Grit   "+lab.grit+" g",964,450,16,MUTED);
+        button("Water [W]",1105,424,129,38,false,()->WaterPanel.open(this));
         String status=lab.assigned?"Research in progress":lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
         txt(status,964,483,19,INK);box(964,499,270,7,0xb2bfc2,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
         if(!room.power.online)button(room.power.status()+"   /   E",964,533,270,48,false,()->PowerPanel.open(this));
         else if(lab.automation.hardware.stopped)button("STOPPED   /   Reset",964,533,270,48,false,()->lab.automation.hardware.stopped=false);
+        else if(!room.water.supply&&!lab.assigned&&!lab.complete()&&(!lab.ready||lab.extra!=lab.target()))button("Inlet closed   /   W",964,533,270,48,false,()->WaterPanel.open(this));
         else if(lab.assigned)button("Release research filter",964,533,270,48,true,()->factory.research.assign(lab));
         else if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
         else if(lab.ready){
