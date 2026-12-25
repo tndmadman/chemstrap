@@ -72,6 +72,7 @@ public class App extends JPanel {
         bind("I",()->{if(!menu)InventoryPanel.open(this,-1);});
         bind("F",()->{if(!menu)SeparationPanel.open(this,-1);});
         bind("B",()->{if(!menu)ReactionPanel.open(this,-1);});
+        bind("N",()->{if(!menu)AnalysisPanel.open(this,-1);});
         bind("G",()->{if(!menu)GasPanel.open(this);});
         bind("T",()->{if(!menu)ThermalPanel.open(this);});
         bind("W",()->{if(!menu)WaterPanel.open(this);});
@@ -133,12 +134,13 @@ public class App extends JPanel {
     Stock.Kind vessel;
     Separation.Kind separator;
     Reactions.Device mixer;
+    Analysis.Kind analyzer;
     Gas.Part gasDevice;
     Thermal.Device heating;
     Water.Part plumbing;
     Power.Part electrical;
     Hardware.Unit installing;
-    void cancel(){mixer=null;separator=null;vessel=null;gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void cancel(){analyzer=null;mixer=null;separator=null;vessel=null;gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
@@ -173,6 +175,16 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        var analysis=factory.room().analysis;
+        if(tool==21&&analyzer!=null){
+            if(analysis.place(factory.room(),c,analyzer)){cancel();message="Instrument installed. Press N for analysis.";}
+            else message="Choose a free tile inside the room.";
+            return;
+        }
+        if(analysis.units.containsKey(c)){
+            if(tool==-1)AnalysisPanel.open(this,c);
+            return;
+        }
         var reactions=factory.room().reactions;
         if(tool==20&&mixer!=null){
             if(reactions.place(factory.room(),c,mixer)){cancel();message="Mixer installed. Press B for reactions.";}
@@ -554,6 +566,7 @@ public class App extends JPanel {
         InventoryPanel.draw(this,room);
         SeparationPanel.draw(this,room);
         ReactionPanel.draw(this,room);
+        AnalysisPanel.draw(this,room);
         Lab current=lab;
         try{
             for(Lab other:room.lines)if(other!=current){
@@ -721,9 +734,10 @@ public class App extends JPanel {
         }else txt(message,146,108,font,INK);
         button("▼",24,82,46,40,false,()->floorStep(-1));
         button("▲",78,82,46,40,false,()->floorStep(1));
-        button("Mix [B]",577,82,95,40,false,()->ReactionPanel.open(this,-1));
-        button("Power [E]",678,82,100,40,!room.power.online,()->PowerPanel.open(this));
-        button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
+        button("Mix [B]",577,82,82,40,false,()->ReactionPanel.open(this,-1));
+        button("Power [E]",664,82,98,40,!room.power.online,()->PowerPanel.open(this));
+        button("Test [N]",767,82,89,40,false,()->AnalysisPanel.open(this,-1));
+        button("Walls",861,82,67,40,false,()->Garage.edit(this));
         if(inspect>=0)Instruments.panel(this);
     }
     protected void paintComponent(Graphics gr){

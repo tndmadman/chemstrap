@@ -27,6 +27,7 @@ final class Factory {
         final Power power=new Power();
         final Water water=new Water();
         final Gas gas=new Gas();
+        final Analysis analysis=new Analysis();
         final Reactions reactions=new Reactions();
         final Separation separation=new Separation();
         final Stock stock=new Stock();
@@ -81,6 +82,10 @@ final class Factory {
         // Plan all links together. Only publish new routes if every line fits.
         boolean plan(boolean publish){
             boolean[] occupied=new boolean[Construction.CELLS];
+            for(int c:analysis.units.keySet()){
+                if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
+                occupied[c]=true;
+            }
             for(int c:reactions.units.keySet()){
                 if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
                 occupied[c]=true;
@@ -204,6 +209,7 @@ final class Factory {
             r.stock.tick(r,steps);
             r.separation.tick(r,steps);
             r.reactions.tick(r,steps);
+            r.analysis.tick(r,steps);
             if(r.power.online)for(Lab l:r.lines)l.automation.wattTicks+=(long)steps*Power.load(l);
             Thermal.tick(r,steps);
             if(r.power.online&&r.station!=Research.Station.NONE){
@@ -282,11 +288,11 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-16");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-17");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
-                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);r.water.write(out);r.stock.write(out);r.gas.write(out);r.separation.write(out);r.reactions.write(out);out.writeInt(r.lines.size());
+                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);r.water.write(out);r.stock.write(out);r.gas.write(out);r.separation.write(out);r.reactions.write(out);r.analysis.write(out);out.writeInt(r.lines.size());
                     for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);l.thermal.write(out);}
                 }
             }
@@ -296,7 +302,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean reacting=header.equals("ChemStrap-Factory-16");
+            boolean analytical=header.equals("ChemStrap-Factory-17");
+            boolean reacting=analytical||header.equals("ChemStrap-Factory-16");
             boolean separated=reacting||header.equals("ChemStrap-Factory-15");
             boolean stocked=separated||header.equals("ChemStrap-Factory-14");
             boolean gases=stocked||header.equals("ChemStrap-Factory-13");
@@ -347,6 +354,7 @@ final class Factory {
                 if(gases)r.gas.read(in);
                 if(separated)r.separation.read(in);
                 if(reacting)r.reactions.read(in);
+                if(analytical)r.analysis.read(in);
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");
                 for(int k=0;k<lines;k++){
