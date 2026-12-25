@@ -72,7 +72,7 @@ final class Hardware {
         a.message=ok?cmd==Command.ENABLE?"PLC "+(l.automation.enabled?"on":"off"):cmd+" complete":"Cannot "+cmd+" in the current state.";
     }
     static String reading(Lab l,Automation.Sensor s){
-        int v=s.read(l);return v<0?"—":v==Integer.MAX_VALUE?"∞":Integer.toString(v);
+        int v=s.read(l);return v<0&&s!=Automation.Sensor.TEMP?"—":v==Integer.MAX_VALUE?"∞":Integer.toString(v);
     }
     static int x(int c){return c%32*80-1240;}
     static int y(int c){return c/32*80-1240;}

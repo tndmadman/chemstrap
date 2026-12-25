@@ -73,7 +73,7 @@ final class Instruments {
         a.txt("Pressure",486,298,16,App.MUTED);dial(a,522,363,run);
         a.txt("Temperature",625,298,16,App.MUTED);
         a.box(622,311,247,62,0x17292c,8);
-        a.txt(Automation.Sensor.TEMP.read(l)+".0 °C",642,352,30,0x96f9c8);
+        a.txt(String.format(Locale.ROOT,"%.1f °C",Thermal.loaded(l)?l.thermal.temp():21.),642,352,30,0x96f9c8);
         a.txt(Automation.Sensor.PRESSURE.read(l)+" kPa gauge   /   Simulated",622,398,15,App.MUTED);
         String note=switch(n){
             case 0->"Green-edged glass   /   2 L feed";

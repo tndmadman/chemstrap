@@ -246,13 +246,13 @@ final class Research {
         return store(site.active);
     }
     boolean store(Lab l){
-        if(l.automation.hardware.stopped||!l.ready||l.extra!=0||stored>=capacity())return false;
+        if(!l.thermal.allLiquid()||l.automation.hardware.stopped||!l.ready||l.extra!=0||stored>=capacity())return false;
         stored++;l.clear();return true;
     }
     boolean retrieve(){
         Lab l=site.active;
         if(l.automation.hardware.stopped||stored==0||l.build.locked()||l.pos[2]<0||l.complete())return false;
-        stored--;l.ticks=160;l.ready=true;l.extra=0;return true;
+        stored--;l.thermal.h=Thermal.liquid(21);l.ticks=160;l.ready=true;l.extra=0;return true;
     }
     String blocked(Tech t){
         if(known.contains(t))return "Unlocked";

@@ -88,6 +88,10 @@ final class Factory {
             boolean[][] taken=new boolean[3][Construction.CELLS];
             ArrayList<int[][]> results=new ArrayList<>();
             for(Lab l:lines){
+                for(int c:l.thermal.cells.values()){
+                    if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
+                    occupied[c]=true;
+                }
                 for(int c:l.automation.hardware.units.keySet()){
                     if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
                     occupied[c]=true;
@@ -176,13 +180,14 @@ final class Factory {
                 l.automation.scan(l);
             }
             r.power.tick(r,steps);
+            if(r.power.online)for(Lab l:r.lines)l.automation.wattTicks+=(long)steps*Power.load(l);
+            Thermal.tick(r,steps);
             if(r.power.online&&r.station!=Research.Station.NONE){
                 research.progress+=(long)steps*research.stationRate(r);generating=true;
             }
         }
         for(Room r:rooms)if(r.power.online)for(Lab l:r.lines){
             if(l.automation.hardware.stopped)continue;
-            l.automation.wattTicks+=(long)steps*Power.load(l);
             if(l.assigned){
                 generating=true;
                 research.progress+=(long)steps*research.rate(r);
@@ -249,12 +254,12 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-11");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-12");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
                     out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);r.water.write(out);out.writeInt(r.lines.size());
-                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);}
+                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);l.thermal.write(out);}
                 }
             }
             Lab.backup(p,tmp);
@@ -263,7 +268,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean plumbing=header.equals("ChemStrap-Factory-11");
+            boolean thermal=header.equals("ChemStrap-Factory-12");
+            boolean plumbing=thermal||header.equals("ChemStrap-Factory-11");
             boolean electricity=plumbing||header.equals("ChemStrap-Factory-10");
             boolean physical=electricity||header.equals("ChemStrap-Factory-9");
             boolean metered=physical||header.equals("ChemStrap-Factory-8");
@@ -315,6 +321,7 @@ final class Factory {
                     if(controlled)l.automation.read(in);
                     if(metered)l.automation.readExtras(in);
                     if(physical)l.automation.readControls(in);
+                    if(thermal)l.thermal.read(in,lines);else if(Thermal.loaded(l))l.thermal.fill(l);
                     if(!plumbing){r.water.delivered+=l.automation.water;r.water.intake+=l.automation.water;}
                     if(fraction<0||fraction>=100||assigned&&(l.running||l.ready||l.pos[1]<0))throw new IOException("Invalid line state");
                     l.assigned=assigned;l.fraction=fraction;

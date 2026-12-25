@@ -40,7 +40,7 @@ final class Power {
     }
     static int load(Lab l){
         if(l.automation.hardware.stopped)return 0;
-        int watts=l.assigned?150:0;
+        int watts=(l.assigned?150:0)+l.thermal.watts(l);
         if(l.running&&l.build.room.water.supply)watts+=120+700+80+l.build.room.water.treatmentWatts();
         for(var unit:l.automation.hardware.units.values())watts+=switch(unit.type()){
             case CABINET->30;case HMI->12;case SENSOR->3;case STOP->0;default->5;

@@ -54,7 +54,7 @@ final class Ladder extends JComponent implements ListCellRenderer<Rule> {
             if(yes)g.drawLine(x-7,46,x+7,46);
         }
         int value=c.sensor().read(editor.line);
-        String live=value<0?"—":value==Integer.MAX_VALUE?"∞":""+value;
+        String live=value<0&&c.sensor()!=Automation.Sensor.TEMP?"—":value==Integer.MAX_VALUE?"∞":""+value;
         g.setColor(Color.WHITE);center(g,c.sensor().label,x,nodes?34:23);
         g.setColor(yes?ON:Color.LIGHT_GRAY);center(g,live+"  "+c.op()+"  "+c.value(),x,nodes?60:76);
     }

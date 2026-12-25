@@ -154,7 +154,7 @@ final class AutomationPanel extends JPanel {
         state.setText(plc.hardware.stopped?"EMERGENCY STOP   /   Reset in PLC tools":(!plc.enabled||plc.alarm.isEmpty()?"":plc.alarm+"    /    ")+"Controller   /   "+(line.build.room.site.active.speed==0?"Paused":plc.status));
         for(Sensor s:Sensor.values()){
             int v=s.read(line);
-            readings[s.ordinal()].setText(s+"    "+(v<0?"—":s==Sensor.CASH&&line.sandbox()?"Unlimited":v));
+            readings[s.ordinal()].setText(s+"    "+(v<0&&s!=Sensor.TEMP?"—":s==Sensor.CASH&&line.sandbox()?"Unlimited":v));
         }
     }
 }

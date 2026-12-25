@@ -7,6 +7,7 @@ import java.util.*;
 final class Lab {
     static final String[] TOOLS={"Feed tank","Filter","Receiver"};
     static final int[] SPEED={0,1,2,5,10};
+    final Thermal thermal=new Thermal();
     final Automation automation=new Automation();
     final Construction build=new Construction(this);
     final int[] pos={-1,-1,-1};
@@ -52,17 +53,17 @@ final class Lab {
     boolean start(){
         if((build.room!=null&&(!build.room.water.supply||!build.room.power.available()))||automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
         if(!sandbox())cash-=batchCost();
-        useWater(2);ticks=0;extra=0;running=true;return true;
+        useWater(2);thermal.fill(this);ticks=0;extra=0;running=true;return true;
     }
     void step(){
         if(running && ++ticks==160){running=false;ready=true;grit+=5;}
     }
     boolean dilute(){
-        if((build.room!=null&&(!build.room.water.supply||!build.room.power.available()))||automation.hardware.stopped||!ready||extra!=0)return false;
-        useWater(1);extra=1;return true;
+        if((build.room!=null&&(!build.room.water.supply||!build.room.power.available()))||automation.hardware.stopped||!thermal.allLiquid()||!ready||extra!=0)return false;
+        useWater(1);thermal.mix(this);extra=1;return true;
     }
     boolean ship(){
-        if(automation.hardware.stopped||!ready||extra!=target())return false;
+        if(automation.hardware.stopped||!thermal.allLiquid()||!ready||extra!=target())return false;
         if(!sandbox())cash+=price();
         sold++;clear();return true;
     }

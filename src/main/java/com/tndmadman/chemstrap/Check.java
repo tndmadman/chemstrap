@@ -74,6 +74,43 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void thermal(Path dir)throws Exception{
+        App app=new App();app.setSize(1280,800);app.begin("Career",500);
+        app.click(493);app.click(497);app.click(500);app.cancel();
+        Factory f=app.factory;Lab a=app.lab;Thermal t=a.thermal;
+        int n=0;
+        for(var d:Thermal.Device.values()){
+            check(!t.place(a,d,493));
+            check(t.place(a,d,422+2*n++));
+        }
+        check(a.start());check(Math.abs(t.temp()-16)<1e-8);
+        t.selected=Thermal.Device.HEATER;t.enabled=true;t.insulation=100;
+        double old=t.h;a.speed=0;f.tick();check(t.h==old);
+        a.speed=1;f.tick();check(t.h>old&&t.input>0&&Power.load(a)==9900);
+        app.zoom=2;render(app,"thermal-floor");
+        ThermalPanel panel=new ThermalPanel(a);panel.setSize(990,570);layout(panel);
+        var img=new BufferedImage(990,570,BufferedImage.TYPE_INT_RGB);
+        var g=img.createGraphics();panel.printAll(g);g.dispose();
+        ImageIO.write(img,"png",Path.of("build/thermal.png").toFile());
+        t.h=Thermal.BOIL;t.target=115;f.tick();check(t.temp()==100&&t.steam()>0&&a.ticks==1);
+        t.selected=Thermal.Device.CHILLER;t.target=-10;
+        t.h=Thermal.BOIL+10;old=t.steam();f.tick();check(t.steam()<old);
+        t.h=Thermal.FUSION/2;old=t.ice();f.tick();check(t.ice()>old&&t.temp()==0&&t.condensedLiters(a)>2);
+        Path p=dir.resolve("thermal.dat");f.save(p);var loaded=Factory.load(p);Files.delete(p);
+        var saved=loaded.active.thermal;
+        check(saved.h==t.h&&saved.cells.equals(t.cells)&&saved.enabled&&saved.target==-10);
+        t.selected=Thermal.Device.BOILER;t.target=105;old=t.ice();f.tick();check(t.ice()<old);
+        t.h=Thermal.liquid(75);t.enabled=false;t.insulation=0;f.tick();check(t.temp()<75);
+        t.insulation=100;old=t.h;f.tick();check(t.h==old);
+        Lab b=f.addLine();app.showLine(f);app.click(589);app.click(593);app.click(596);check(b.start());
+        b.thermal.insulation=100;t.selected=Thermal.Device.EXCHANGER;t.enabled=true;t.partner=1;t.target=30;
+        double total=t.h*a.volume()+b.thermal.h*b.volume();
+        f.tick();check(t.input<0&&b.thermal.input>0);app.zoom=2;render(app,"exchange");
+        check(Math.abs(t.h*a.volume()+b.thermal.h*b.volume()-total)<1e-8);
+        t.enabled=false;for(int i=0;i<160;i++)f.tick();
+        check(a.ready);t.h=Thermal.FUSION/2;check(!a.ship()&&!a.dilute()&&!f.research.store(a));
+        t.h=Thermal.liquid(40);check(a.dilute()&&Math.abs(t.temp()-32)<1e-8);
+    }
     static void water(Path dir)throws Exception{
         App a=new App();a.setSize(1280,800);a.begin("Career",500);
         a.click(493);a.click(497);a.click(500);
@@ -208,12 +245,12 @@ public final class Check {
     static void automation(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",20);
         Path legacy=dir.resolve("version6.dat");
-        for(int version:new int[]{6,7,8,9,10}){
+        for(int version:new int[]{6,7,8,9,10,11}){
             try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
                 var r=app.factory.research;
-                out.writeUTF("ChemStrap-Factory-"+version);if(version==10){out.writeUTF("VALLEY");out.writeDouble(0);}out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
+                out.writeUTF("ChemStrap-Factory-"+version);if(version==11)out.writeDouble(0);if(version>=10){out.writeUTF("VALLEY");out.writeDouble(0);}out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
                 out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
-                out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");if(version==10)new Power().write(out);out.writeInt(1);
+                out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");if(version>=10)new Power().write(out);if(version==11)new Water().write(out);out.writeInt(1);
                 out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
                 if(version>=7){
                     Automation previous=new Automation();previous.enabled=true;if(version==10)previous.water=17;previous.write(out);if(version>=8)previous.writeExtras(out);if(version>=9)previous.writeControls(out);
@@ -512,7 +549,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                water(dir);power(dir);controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                thermal(dir);water(dir);power(dir);controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -576,7 +613,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: water, power, PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: thermal, water, power, PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

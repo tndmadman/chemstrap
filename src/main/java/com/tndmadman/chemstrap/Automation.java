@@ -6,7 +6,7 @@ import java.util.*;
 final class Automation {
     final PlcProgram program=new PlcProgram();
     final Hardware hardware=new Hardware();
-    int rate(Lab l){return hardware.stopped||!l.build.room.power.online||!l.build.room.water.supply?0:Math.max(1,l.build.room.speedPercent()*(enabled?program.speed:100)*l.build.room.water.speed(l.build.room.site.region)/10000);}
+    int rate(Lab l){return !l.thermal.allLiquid()||hardware.stopped||!l.build.room.power.online||!l.build.room.water.supply?0:Math.max(1,l.build.room.speedPercent()*(enabled?program.speed:100)*l.build.room.water.speed(l.build.room.site.region)/10000);}
     enum Sensor {
         IDLE("Idle (1=yes)"), VOLUME("Receiver (L)"), DYE("Dye (g/L)"), TARGET("Order (g/L)"),
         MATCH("Order matched (1=yes)"), CASH("Site cash ($)"), GRIT("Grit (g)"), SALES("Delivered"), SPACE("Free slots"),
@@ -14,7 +14,7 @@ final class Automation {
         LEVEL("Receiver level %"), FLOW("Flow mL/s"), PURITY("Dye purity % *"), GAS("Gas test"), LEAK("Leak test"),
         WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L"), W_TEMP("Water °C"), W_PRESS("Water kPa"), W_HARD("Hardness mg/L"),
         W_TDS("Minerals mg/L"), W_PH("Water pH ×100"), W_EC("Water µS/cm"), W_DIRT("Impurity µg/L"),
-        W_GAS("Gas µg/L"), W_YIELD("Recovery %"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
+        W_GAS("Gas µg/L"), W_YIELD("Recovery %"), ICE("Ice %"), VAPOR("Vapor %"), KELVIN("Temperature K ×10"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
         final String label;
         Sensor(String label){this.label=label;}
         public String toString(){return label;}
@@ -27,11 +27,14 @@ final class Automation {
                 case VOLUME -> l.ready?l.volume():0;
                 case DYE -> l.ready?6/l.volume():0;
                 case TARGET -> l.target()==0?3:2;
-                case MATCH -> l.ready&&l.extra==l.target()?1:0;
+                case MATCH -> l.ready&&l.thermal.allLiquid()&&l.extra==l.target()?1:0;
                 case CASH -> l.sandbox()?Integer.MAX_VALUE:site.active.cash;
                 case GRIT -> l.grit;
                 case SALES -> l.sold;
-                case TEMP -> 21+(l.running?l.ticks/32:0);
+                case TEMP -> (int)Math.round(liquid?l.thermal.temp():21);
+                case KELVIN -> (int)Math.round((273.15+(liquid?l.thermal.temp():21))*10);
+                case ICE -> liquid?(int)Math.round(100*l.thermal.ice()):0;
+                case VAPOR -> liquid?(int)Math.round(100*l.thermal.steam()):0;
                 case PRESSURE -> l.running?100+wear:0;
                 case PH -> liquid?70:-1;
                 case CONDUCT -> liquid?600/l.volume():-1;
@@ -65,7 +68,7 @@ final class Automation {
     record Contact(Sensor sensor,Op op,int value){
         boolean matches(Lab l){
             int v=sensor.read(l);
-            if(v<0)return false;
+            if(v<0&&sensor!=Sensor.TEMP)return false;
             return switch(op){case EQ->v==value;case AT_LEAST->v>=value;case AT_MOST->v<=value;};
         }
         public String toString(){return sensor+" "+op+" "+value;}
@@ -111,6 +114,7 @@ final class Automation {
         }
         Factory.Room room=l.build.room;
         Factory site=room.site;
+        if(l.ready&&!l.thermal.allLiquid()){status="Waiting for liquid";return;}
         String issue="";
         status="Waiting for a match";
         for(Rule rule:rules)if(rule.action!=Action.ALARM&&rule.matches(l)){
