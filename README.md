@@ -17,6 +17,9 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Identification | Configure difficulty from immediate identification to laboratory analysis of unknown samples. |
 | World | Buy multiple properties across a regional map. |
 | Time | Pause, 1×, 2×, 5× and 10× |
+| Starting funds | Players choose their starting balance. |
+| Bankruptcy | Difficulty settings determine what happens when the business goes bankrupt. |
+| Raw materials | Commercial suppliers, naturally occurring resources, recycling and waste recovery, player-operated extraction facilities, and regional trading markets |
 
 ## Proposed implementation
 
@@ -35,7 +38,7 @@ The first accepted sample saves the player's settings as a production preset. Pl
 
 ## Modes
 
-- Career starts in a garage laboratory with one bench and limited funds. Reinvest profits in floor space, instruments, and larger equipment. Unlock new tools through the technology tree and purchase additional sites on the regional map.
+- Career starts in a garage laboratory with one bench and a player-selected balance. Reinvest profits in floor space, instruments, and larger equipment. Unlock new tools through the technology tree and purchase additional sites on the regional map.
 - Sandbox opens the full catalog with optional costs and unlimited test supplies.
 - Campaign uses authored scenarios with constraints, optional hints, and replayable objectives. The first scenario teaches separation. Later scenarios introduce concentration, phase changes, and recycling.
 
@@ -72,8 +75,5 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 6. Chemistry and identification. Test all nine properties with reference cases. Verify that difficulty controls what the inspector reveals and that analysis updates the notebook.
 7. Economy and failures. Exercise all three economy settings. Simulate a spill, trace contamination, account for spilled mass and charge cleanup costs once.
 8. Regional progression. Unlock a technology, buy a second property, switch sites and reload. Check that both sites retain their equipment and inventories. Verify pause freezes all sites and equal simulated durations produce matching results at every speed.
-9. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
-
-## Open design decision
-
-- Should career mode allow bankruptcy or offer recovery contracts?
+9. Career settings and sourcing. Verify the opening ledger matches the selected balance. Trigger bankruptcy at each difficulty and check that the selected rules survive a reload. Obtain materials from each of the five sources and reconcile inventory and costs.
+10. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
