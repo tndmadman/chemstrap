@@ -25,7 +25,9 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Regional differences | Purchase price and usable space, local natural resources, electricity and water costs, distance to suppliers and customers, access to road, rail or shipping routes, local demand and selling prices |
 | Equipment | Laboratory glassware, industrial processing machines, storage tanks and containers, heating and cooling equipment, filtration and separation equipment, electrical equipment, analytical instruments, and pumps, pipes and valves |
 | Automation | Simple machine settings, programmable logic controllers (PLCs), conditional rules and sensors |
-| Utilities | Unlimited electricity and water |
+| Utilities | Unlimited electricity and water, billed by usage at regional rates |
+| Inventory | One global inventory shared across all owned properties |
+| Storage | Container capacity, material compatibility, temperature changes, pressure changes, contamination, evaporation, degradation over time and individual batch tracking |
 
 ## Proposed implementation
 
@@ -35,7 +37,13 @@ The following mission, controls, technical choices, and milestones are proposals
 
 Start with simple machine settings in the garage. Let players add sensors and conditional rules, then use PLCs to coordinate multiple machines. For example, a collection tank can signal the feed pump to stop when full and resume when space becomes available.
 
-Proposed utility rule pending clarification: electricity and water are always available without capacity limits or required infrastructure. Keep regional prices in the property data until the billing decision is settled.
+Charge each site for the electricity and water it consumes at its regional rates. The ledger shows usage, rate and total by property.
+
+### Shared inventory and storage
+
+Use one inventory view across all properties. Each quantity belongs to a tracked batch in a container. The global total sums those quantities. Any owned site can draw available stock instantly. Check destination capacity and compatibility before moving material. Update the source and destination together so two sites cannot spend the same stock.
+
+Track each batch's condition in storage, including at unattended sites. Reflect losses and quality changes in the global view. Record where evaporated material goes for mass accounting.
 
 ### Regional operations
 
@@ -92,7 +100,8 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 5. Modes and art. Play the first campaign scenario, expand a career laboratory, and experiment in sandbox. Verify readability at common window sizes and zoom levels.
 6. Chemistry and identification. Test all nine properties with reference cases. Verify that difficulty controls what the inspector reveals and that analysis updates the notebook.
 7. Economy and failures. Exercise all three economy settings. Simulate a spill, trace contamination, account for spilled mass and charge cleanup costs once.
-8. Regional progression. Unlock a technology, buy a second property, switch sites and reload. Check that both sites retain their equipment and inventories. Compare the six regional factors across two properties. Transfer stock instantly and verify that the combined quantity stays constant. Trigger a fault at an unattended site and verify that the player receives an alert while unaffected equipment keeps producing. Verify pause freezes all sites and equal simulated durations produce matching results at every speed.
+8. Regional progression. Unlock a technology, buy a second property, switch sites and reload. Check that both sites retain their equipment and display the same global stock totals. Compare the six regional factors across two properties. Transfer stock instantly and verify that the combined quantity stays constant. Trigger a fault at an unattended site and verify that the player receives an alert while unaffected equipment keeps producing. Verify pause freezes all sites and equal simulated durations produce matching results at every speed.
 9. Career settings and sourcing. Verify the opening ledger matches the selected balance. Trigger bankruptcy at each difficulty and check that the selected rules survive a reload. Obtain materials from each of the five sources and reconcile inventory and costs.
 10. Equipment and automation. Check that all eight equipment categories appear in the catalog. Test manual settings, sensor rules and PLC control separately. Verify that electricity and water remain available across properties under simultaneous demand.
-11. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+11. Billing and storage. Run identical loads at two different regional rates and compare ledger charges. Have two sites request the last batch at once and verify that neither stock nor charges are duplicated. Check capacity, compatibility, temperature, pressure, contamination, evaporation, degradation and batch history across a save and reload.
+12. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
