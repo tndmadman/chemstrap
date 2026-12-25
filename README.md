@@ -38,6 +38,9 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Measurements | SI and US customary units, scientific notation, automatic conversion and configurable measurement preferences |
 | Calculations | Molar mass, mass and volume balances, density, concentration, energy balance, phase transitions, chemical equation balancing, solubility and saturation |
 | Scientific information | Beginner descriptions, detailed scientific explanations, interactive graphs and charts, live calculations, and a switch between basic and advanced views |
+| Saves and blueprints | Manual saves, configurable autosaves, multiple save slots, automatic backup rotation, quick save and quick load, and saving and sharing equipment blueprints |
+| Graphics settings | Windowed, borderless fullscreen and exclusive fullscreen modes, adjustable resolution and UI scaling, configurable FPS limit, individual visual effect toggles and graphics quality presets |
+| Developer and sandbox tools | Unlimited money and instant research toggles, material and equipment spawning menus, a toggle to disable equipment failures, simulation performance monitor, debug console and simulation event logs |
 
 ## Proposed implementation
 
@@ -108,6 +111,14 @@ Render colorless gases without an artificial tint. Use optional labeled flow arr
 
 Keep the pointer anchored during smooth zoom. Transition from equipment details to facility layouts and regional property markers. Preserve the selected site when zooming back in. Crossfade nearby machine sounds into wider environmental ambience as the camera pulls away. Keep alarms audible over equipment and pair them with visible incident alerts.
 
+## Proposed settings and save behavior
+
+Keep manual saves separate from rotating autosaves and quick saves. Show the property, play time, timestamp and required mods before loading. Export equipment blueprints as portable data files with module IDs, layout and settings. Preview missing parts or incompatible mods before placing a blueprint.
+
+Offer a timed return to the previous display mode if the player cannot confirm a change. Keep UI scaling independent of camera zoom. If exclusive fullscreen is unavailable, explain why and offer borderless mode.
+
+Keep sandbox overrides local to each save. Show active overrides in the save preview. Let the performance monitor report frame rate and simulation tick time separately so players can diagnose slowdowns at 10× speed.
+
 ## Java project
 
 - Target Java 17, Java2D and Swing. Entry point com.tndmadman.chemstrap.App.
@@ -142,4 +153,7 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 15. Camera and audio. Zoom continuously from one machine to the regional map and back. Verify selection, labels and all five audio categories during the transition. Confirm that muted audio leaves visual alerts available.
 16. Measurements. Test round trips between SI and US customary units, including temperature offsets. Toggle scientific notation and reload saved preferences. Confirm that changing display settings leaves the underlying simulation unchanged.
 17. Scientific views. Check all eight calculation categories against known examples. Compare basic and advanced results for the same batch and timestamp. Confirm that graph points match live readings recorded at that time.
-18. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+18. Saves and blueprints. Exercise all six features across two slots. Verify that backup rotation preserves manual saves, restore a backup and import an exported blueprint into a different world.
+19. Graphics. Test all three window modes where supported, resolution rollback, UI scaling, FPS limits, presets and individual effects. Verify settings after restart.
+20. Sandbox. Exercise all eight tools. Confirm that overrides stay with the correct save and that spawned objects appear in the event log. Compare simulation performance at 1× and 10×.
+21. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
