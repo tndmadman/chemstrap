@@ -145,6 +145,6 @@ final class ResearchPanel extends JPanel {
         d.setSize(Math.min(1140,screen.width),Math.min(690,screen.height));d.setLocationRelativeTo(app);
         d.getRootPane().registerKeyboardAction(e->d.dispose(),KeyStroke.getKeyStroke("ESCAPE"),WHEN_IN_FOCUSED_WINDOW);
         try{d.setVisible(true);}
-        finally{labels.stop();refresh.stop();app.cancel();app.message=app.factory.label(app.lab);}
+        finally{labels.stop();refresh.stop();p.line.automation.gas=false;p.line.automation.leak=false;app.cancel();app.message=app.factory.label(app.lab);}
     }
 }

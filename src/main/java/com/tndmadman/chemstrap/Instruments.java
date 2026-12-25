@@ -46,7 +46,7 @@ final class Instruments {
             int r=i%5==0?29:34;
             g.setColor(Color.DARK_GRAY);g.draw(new Line2D.Double(x+r*Math.cos(t),y+r*Math.sin(t),x+39*Math.cos(t),y+39*Math.sin(t)));
         }
-        double angle=Math.toRadians(150+(running?120:0));
+        double angle=Math.toRadians(150+Automation.Sensor.PRESSURE.read(a.lab)*1.2);
         g.setStroke(new BasicStroke(3));g.setColor(new Color(0xb83b2e));
         g.draw(new Line2D.Double(x,y,x+33*Math.cos(angle),y+33*Math.sin(angle)));g.setStroke(new BasicStroke(1));
         a.box(x-4,y-4,8,8,0x263436,8);a.txt("bar",x-10,y+19,12,App.INK);
@@ -72,8 +72,8 @@ final class Instruments {
         a.txt("Pressure",486,298,16,App.MUTED);dial(a,522,363,run);
         a.txt("Temperature",625,298,16,App.MUTED);
         a.box(622,311,247,62,0x17292c,8);
-        a.txt("21.0 °C",642,352,30,0x96f9c8);
-        a.txt("Illustrative instrument readings",622,398,15,App.MUTED);
+        a.txt(Automation.Sensor.TEMP.read(l)+".0 °C",642,352,30,0x96f9c8);
+        a.txt(Automation.Sensor.PRESSURE.read(l)+" kPa gauge   /   Simulated",622,398,15,App.MUTED);
         String note=switch(n){
             case 0->"Green-edged glass   /   2 L feed";
             case 1->"Pleated filter   /   "+l.grit+" g grit captured";

@@ -48,14 +48,14 @@ final class Lab {
     boolean start(){
         if(assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
         if(!sandbox())cash-=batchCost();
-        ticks=0;extra=0;running=true;return true;
+        automation.water+=2;ticks=0;extra=0;running=true;return true;
     }
     void step(){
         if(running && ++ticks==160){running=false;ready=true;grit+=5;}
     }
     boolean dilute(){
         if(!ready||extra!=0)return false;
-        extra=1;return true;
+        automation.water++;extra=1;return true;
     }
     boolean ship(){
         if(!ready||extra!=target())return false;

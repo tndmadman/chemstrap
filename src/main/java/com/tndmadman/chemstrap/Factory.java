@@ -166,6 +166,7 @@ final class Factory {
                 research.remainder%=20;
             }
             if(l.running){
+                l.automation.meter(steps);
                 l.fraction+=steps*r.speedPercent();
                 while(l.fraction>=100&&l.running){l.fraction-=100;l.step();}
                 if(!l.running)l.fraction=0;
@@ -222,12 +223,12 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-7");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-8");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
                     out.writeBoolean(r.climate);out.writeUTF(r.station.name());out.writeInt(r.lines.size());
-                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);}
+                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);}
                 }
             }
             Lab.backup(p,tmp);
@@ -236,7 +237,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean controlled=header.equals("ChemStrap-Factory-7");
+            boolean metered=header.equals("ChemStrap-Factory-8");
+            boolean controlled=metered||header.equals("ChemStrap-Factory-7");
             boolean logged=controlled||header.equals("ChemStrap-Factory-6");
             boolean queued=logged||header.equals("ChemStrap-Factory-5");
             boolean extended=queued||header.equals("ChemStrap-Factory-4");
@@ -270,6 +272,7 @@ final class Factory {
                     int fraction=specialized?in.readInt():0;
                     Lab l=Lab.read(in,in.readUTF());r.add(l);
                     if(controlled)l.automation.read(in);
+                    if(metered)l.automation.readExtras(in);
                     if(fraction<0||fraction>=100||assigned&&(l.running||l.ready||l.pos[1]<0))throw new IOException("Invalid line state");
                     l.assigned=assigned;l.fraction=fraction;
                     if(selected)f.active=l;

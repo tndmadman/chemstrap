@@ -77,15 +77,21 @@ public final class Check {
     static void automation(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",20);
         Path legacy=dir.resolve("version6.dat");
-        try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
-            var r=app.factory.research;
-            out.writeUTF("ChemStrap-Factory-6");out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
-            out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
-            out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");out.writeInt(1);
-            out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
+        for(int version:new int[]{6,7}){
+            try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
+                var r=app.factory.research;
+                out.writeUTF("ChemStrap-Factory-"+version);out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
+                out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
+                out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");out.writeInt(1);
+                out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
+                if(version==7){
+                    Automation previous=new Automation();previous.enabled=true;previous.write(out);
+                }
+            }
+            Factory old=Factory.load(legacy);Files.delete(legacy);
+            check(old.active.automation.enabled==(version==7)&&old.active.cash==20);
+            check(old.active.automation.rules.equals(Automation.CYCLE)&&old.active.automation.water==0);
         }
-        Factory old=Factory.load(legacy);Files.delete(legacy);
-        check(!old.active.automation.enabled&&old.active.cash==20);
 
         Factory f=app.factory;Lab first=f.active;
         AutomationPanel editor=new AutomationPanel(first);
@@ -117,6 +123,26 @@ public final class Check {
         var image=new BufferedImage(1020,510,BufferedImage.TYPE_INT_RGB);
         var g=image.createGraphics();editor.printAll(g);g.dispose();
         ImageIO.write(image,"png",Path.of("build/automation.png").toFile());
+        editor.nodes.doClick(0);
+        editor.both.setSelected(true);editor.sensor2.setSelectedItem(Automation.Sensor.CASH);
+        editor.op2.setSelectedItem(Automation.Op.AT_LEAST);editor.value2.setValue(100);
+        editor.edit("Replace");check(first.automation.rules.get(0).matches(first));
+        editor.drop(0,1,true);check(first.automation.rules.get(0).action()==Automation.Action.DELIVER);
+        editor.drop(0,1,true);editor.drop(0,2,false);editor.drop(2,0,false);
+        var ink=image.createGraphics();editor.printAll(ink);ink.dispose();
+        ImageIO.write(image,"png",Path.of("build/nodes.png").toFile());
+        check(Automation.Sensor.WATER.read(first)==9&&Automation.Sensor.ENERGY.read(first)==8);
+        check(Automation.Sensor.WEAR.read(first)==4&&Automation.Sensor.PH.read(first)==-1);
+        f.save(p);f=Factory.load(p);Files.delete(p);
+        first=f.room().lines.get(0);
+        Automation plc=first.automation;
+        check(plc.rules.get(0).second().value()==100&&plc.water==9&&plc.wattTicks==576000);
+        plc.rules.clear();plc.rules.add(new Automation.Rule(Automation.Sensor.GAS,Automation.Op.EQ,1,Automation.Action.ALARM));
+        plc.rules.addAll(Automation.CYCLE);plc.enabled=true;
+        f.tick();plc.gas=true;int log=f.research.incidents.size();f.tick();f.tick();
+        check(first.running&&f.research.incidents.size()==log+1);
+        check(Automation.Sensor.FLOW.read(first)==250&&Automation.Sensor.PRESSURE.read(first)==104);
+        plc.gas=false;f.tick();check(plc.alarm.isEmpty());
         check(ResearchPanel.eventColor("Fault")==0xff7373&&ResearchPanel.eventColor("Warning")==0xffad35);
     }
     static void incidents(Path dir)throws Exception{
