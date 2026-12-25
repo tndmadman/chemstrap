@@ -29,7 +29,7 @@ In the garage laboratory, a customer orders three clear blue batches. The starte
 The first accepted sample saves the player's settings as a production preset. Place a feed tank, filter, and collection tank on the garage grid, connect their ports manually or automatically, and apply the preset. A second order asks for a lighter shade. Adding water changes the concentration and the volume. The player must account for available tank space and the cost of a second delivery.
 
 - The order panel shows remaining volume, acceptable dye concentration, clarity, payout, and estimated costs.
-- The inspector shows known component amounts and marks untested properties as unknown, flow direction, capacity, and the reason a machine stopped.
+- The inspector shows known component amounts, flow direction, capacity, and the reason a machine stopped. It marks untested properties as unknown.
 - Failed batches can be reworked. A full tank pauses upstream transfer. No material silently disappears.
 - The first mission ends when the customer accepts three batches and the ledger shows revenue, costs, and profit. The second order tests whether players can use the same equipment for a new specification.
 
