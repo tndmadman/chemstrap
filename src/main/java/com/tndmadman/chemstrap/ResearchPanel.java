@@ -15,6 +15,35 @@ final class ResearchPanel extends JPanel {
     ResearchDesk desk;
     final JTabbedPane tabs=new JTabbedPane();
     final JCheckBox climate;
+    final JLabel banner=new JLabel("",SwingConstants.CENTER);
+    final JList<String> history=new JList<>();
+    int displayed=-1;
+    JPanel researchWindow(){
+        JPanel window=new JPanel(new BorderLayout());
+        JPanel log=new JPanel(new BorderLayout(8,10));
+        log.setBorder(new EmptyBorder(14,14,14,14));
+        log.add(new JLabel("Latest 100 breakthroughs and completed projects   /   Newest first"),BorderLayout.NORTH);
+        history.setFixedCellHeight(32);
+        history.setFont(new Font("SansSerif",Font.PLAIN,15));
+        log.add(new JScrollPane(history));
+        tabs.addTab("Incident log",log);
+        banner.setOpaque(true);
+        banner.setFont(new Font("SansSerif",Font.BOLD,15));
+        banner.setBorder(new EmptyBorder(6,8,6,8));
+        window.add(banner,BorderLayout.NORTH);
+        window.add(tabs);
+        refreshLog();
+        return window;
+    }
+    void refreshLog(){
+        if(displayed!=research.revision){
+            displayed=research.revision;
+            history.setListData(research.incidents.isEmpty()?new String[]{"No research events yet."}:research.incidents.toArray(String[]::new));
+        }
+        boolean alert=research.alertFrames>0;
+        banner.setBackground(new Color(alert?Research.ALERT_GOLD:App.BG));
+        banner.setText(alert?research.alertText():"Research   /   "+research.points()+" RP     •     "+research.breakthroughs+" breakthroughs");
+    }
     ResearchPanel(Factory f){
         super(new BorderLayout(12,12));
         factory=f;research=f.research;room=f.room();line=f.active;
@@ -63,6 +92,7 @@ final class ResearchPanel extends JPanel {
         JOptionPane.showMessageDialog(this,feedback.getText(),t.title,JOptionPane.INFORMATION_MESSAGE);
     }
     void refresh(){
+        refreshLog();
         double rate=research.totalRate();
         stats.setText("Batch cost "+(line.sandbox()?"free":"$"+line.batchCost())+"     •     Speed "+room.speedPercent()+"%     •     Research "+(research.rate(room)+research.bonuses[3]/20.)+" RP/s per filter");
         summary.setText(research.points()+" RP     /     "+String.format(java.util.Locale.ROOT,"%.2f",rate)+" RP per sim second     /     "+(line.sandbox()?"Sandbox":"$"+line.cash)+(line.speed==0?"     PAUSED":""));
@@ -83,7 +113,7 @@ final class ResearchPanel extends JPanel {
         p.map=new TechMap(p);tabs.addTab("Technology network",p.map);
         JDialog d=new JDialog(SwingUtilities.getWindowAncestor(app),"ChemStrap   /   Research",Dialog.ModalityType.APPLICATION_MODAL);
         p.desk=new ResearchDesk(p);tabs.addTab("Queue & equipment",p.desk);
-        d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(tabs);
+        d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(p.researchWindow());
         Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         d.setSize(Math.min(1140,screen.width),Math.min(690,screen.height));d.setLocationRelativeTo(app);
         d.getRootPane().registerKeyboardAction(e->d.dispose(),KeyStroke.getKeyStroke("ESCAPE"),WHEN_IN_FOCUSED_WINDOW);

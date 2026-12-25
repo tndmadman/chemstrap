@@ -594,7 +594,10 @@ public class App extends JPanel {
         box(132,82,642,40,0xced8da,6);box(132,82,6,40,GREEN,2);
         int font=16;
         while(font>11&&g.getFontMetrics(new Font("SansSerif",Font.PLAIN,font)).stringWidth(message)>616)font--;
-        txt(message,146,108,font,INK);
+        if(factory.research.alertFrames>0){
+            box(132,82,642,40,Research.ALERT_GOLD,6);
+            txt(factory.research.alertText()+"    /    R → Incident log",146,108,17,INK);
+        }else txt(message,146,108,font,INK);
         button("▼",24,82,46,40,false,()->floorStep(-1));
         button("▲",78,82,46,40,false,()->floorStep(1));
         button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
@@ -609,6 +612,7 @@ public class App extends JPanel {
         if(!menu&&lab!=null){
             if(testFrames>0)testFrames--;
             boolean before=lab.running;
+            if(factory.research.alertFrames>0)factory.research.alertFrames--;
             factory.tick();
             if(before&&lab.ready)message=lab.target()==0?"Clear solution ready. Deliver the batch to collect payment.":"Dilute to 2 g/L. Adding water changes volume while dye mass stays constant.";
         }

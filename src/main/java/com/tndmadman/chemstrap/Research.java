@@ -102,6 +102,25 @@ final class Research {
     int activeTicks,breakthroughs;
     long randomState=new Random().nextLong()|1L;
     String notice="";
+    static final int LOG_LIMIT=100, ALERT_GOLD=0xffcf4a;
+    final Deque<String> incidents=new ArrayDeque<>();
+    int revision,alertFrames;
+    String alertText(){return "Scientific breakthrough #"+breakthroughs+"    +10 RP";}
+    void log(String event){
+        if(incidents.size()==LOG_LIMIT)incidents.removeLast();
+        incidents.addFirst(event+"    •    Balance "+points()+" RP");
+        revision++;
+    }
+    void writeLog(DataOutputStream out)throws IOException{
+        out.writeInt(incidents.size());
+        for(String event:incidents)out.writeUTF(event);
+    }
+    void readLog(DataInputStream in)throws IOException{
+        int size=in.readInt();
+        if(size<0||size>LOG_LIMIT)throw new IOException("Invalid incident count");
+        for(int i=0;i<size;i++)incidents.addLast(in.readUTF());
+        revision++;
+    }
     enum Station {
         NONE("No dedicated equipment",0,0), BASIC("Bench analyzer",1,80),
         PRECISION("Precision analyzer",2,160), ADVANCED("Automated spectrometer",4,320);
@@ -164,7 +183,7 @@ final class Research {
                 activeTicks-=600;
                 randomState^=randomState<<13;randomState^=randomState>>>7;randomState^=randomState<<17;
                 if(Long.remainderUnsigned(randomState,5)==0){
-                    breakthroughs++;progress+=200;notice="Scientific breakthrough! +10 RP";
+                    breakthroughs++;progress+=200;notice=alertText();alertFrames=100;log(notice);
                 }
             }
         }
@@ -242,7 +261,7 @@ final class Research {
         if(!blocked(t).isEmpty()||choice!=t.answer)return false;
         progress-=20L*t.points;
         if(!site.active.sandbox())site.active.cash-=t.cost;
-        recordTech(t);queue.remove(t);passed.remove(t);return true;
+        recordTech(t);log("Research complete    •    "+t.title+"    −"+t.points+" RP");queue.remove(t);passed.remove(t);return true;
     }
     void write(DataOutputStream out)throws IOException{
         out.writeLong(progress);out.writeInt(stored);out.writeInt(known.size());

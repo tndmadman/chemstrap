@@ -221,7 +221,7 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-5");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-6");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
@@ -235,7 +235,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean queued=header.equals("ChemStrap-Factory-5");
+            boolean logged=header.equals("ChemStrap-Factory-6");
+            boolean queued=logged||header.equals("ChemStrap-Factory-5");
             boolean extended=queued||header.equals("ChemStrap-Factory-4");
             boolean specialized=extended||header.equals("ChemStrap-Factory-3");
             boolean modern=specialized||header.equals("ChemStrap-Factory-2");
@@ -244,6 +245,7 @@ final class Factory {
             if(extended)f.research.remainder=in.readLong();
             if(specialized)f.research.read(in);
             if(queued)f.research.readQueue(in);
+            if(logged)f.research.readLog(in);
             int count=in.readInt();
             for(int i=0;i<count;i++){
                 int floor=in.readInt(),number=in.readInt();

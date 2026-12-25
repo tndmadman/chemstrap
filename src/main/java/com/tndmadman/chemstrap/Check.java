@@ -74,6 +74,31 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void incidents(Path dir)throws Exception{
+        App app=new App();app.setSize(1280,800);app.begin("Career",1000);
+        Research r=app.factory.research;
+        check(r.upgrade());
+        var meter=Research.Tech.METER;
+        r.enqueue(meter);check(r.qualify(meter,meter.answer));
+        r.activeTicks=599;r.randomState=5;
+        app.lab.speed=4;app.tick();
+        check(r.known.contains(meter)&&r.incidents.size()==2&&r.alertFrames==100);
+        check(r.incidents.getLast().contains("+10 RP")&&r.incidents.getFirst().contains(meter.title));
+        render(app,"breakthrough");
+        var panel=new ResearchPanel(app.factory);var window=panel.researchWindow();
+        check(panel.history.getModel().getSize()==2&&panel.banner.getBackground().equals(new java.awt.Color(Research.ALERT_GOLD)));
+        window.setSize(900,460);layout(window);
+        var image=new BufferedImage(900,460,BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();window.printAll(g);g.dispose();
+        ImageIO.write(image,"png",Path.of("build/incidents.png").toFile());
+        var path=dir.resolve("log.dat");app.factory.save(path);
+        Research restored=Factory.load(path).research;Files.delete(path);
+        check(restored.alertFrames==0&&java.util.Arrays.equals(restored.incidents.toArray(),r.incidents.toArray()));
+        app.lab.speed=0;for(int i=0;i<100;i++)app.tick();
+        check(r.alertFrames==0&&r.incidents.size()==2);
+        for(int i=0;i<110;i++)r.log("Test "+i);
+        panel.refreshLog();check(panel.history.getModel().getSize()==100&&r.incidents.getLast().startsWith("Test 10 "));
+    }
     static void projects(Path dir)throws Exception{
         var sample=new BufferedImage(840,465,BufferedImage.TYPE_INT_RGB);
         var graphics=sample.createGraphics();
@@ -285,7 +310,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
