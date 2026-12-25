@@ -41,6 +41,38 @@ public final class Check {
             ImageIO.write(image,"png",Path.of("build/"+kind+".png").toFile());
         }
     }
+    static void construction(App a,Path dir)throws Exception{
+        a.begin("Career",400);a.click(73);check(a.lab.pos[0]==-1);
+        a.click(20);a.click(30);check(a.lab.pos[1]==-1);
+        a.click(25);a.click(28);check(a.lab.connected());
+        Construction b=a.lab.build;
+        a.editTool(4);a.click(30);a.click(25);a.editTool(7);a.editTool(6);
+        a.click(48);check(b.size()==3);
+        a.click(51);check(b.size()==5&&b.at(61)==3);
+        a.editTool(4);a.click(51);a.click(56);a.editTool(5);a.click(52);
+        check(b.at(52)==3&&b.at(57)==4);
+        a.editTool(8);check(b.at(51)==3);a.editTool(9);check(b.at(52)==3);
+        a.editTool(4);a.click(57);a.editTool(10);check(a.lab.pos[1]==57);
+        a.editTool(8);check(a.lab.pos[1]==25);
+        a.editTool(4);a.click(57);a.editTool(5);a.click(22);
+        check(b.at(22)==4&&b.routes()[0].length>6);
+        check(b.edit(()->b.layers[0]=Construction.Layer.DEEP,false));
+        check(b.routes()[0].length==6);
+        a.editTool(4);a.click(28);a.click(25);a.editTool(5);
+        a.mx=476;a.my=500;render(a,"construction");a.cancel();
+        Path file=dir.resolve("construction.dat");a.lab.save(file);
+        Lab saved=Lab.load(file);Files.delete(file);
+        check(saved.build.size()==5&&saved.build.layers[0]==Construction.Layer.DEEP);
+        check(saved.start()&&!saved.build.history(true));
+        a.editTool(4);a.click(22);a.click(52);a.editTool(11);check(b.size()==3);
+        a.editTool(8);check(b.size()==5);
+        var before=b.snapshot();
+        check(!b.edit(()->{
+            b.layers[0]=Construction.Layer.SURFACE;
+            for(int row=0;row<8;row++)b.copies.add(new Construction.Unit(1,row*10+3,1));
+        },false));
+        check(b.snapshot().equals(before));
+    }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             try{
@@ -52,7 +84,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -116,7 +148,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

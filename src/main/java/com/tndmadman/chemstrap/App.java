@@ -20,6 +20,7 @@ public class App extends JPanel {
     Lab lab;
     Graphics2D g;
     boolean menu=true,grid=true,auto=true;
+    int[] route;
     int inspect=-1,testFrames;
     int tool=0,port=-1,mx=-1,my=-1,slot=1,previous=1;
     double zoom=1,dx,dy;
@@ -35,7 +36,10 @@ public class App extends JPanel {
                 if(SwingUtilities.isMiddleMouseButton(e)){drag=e.getPoint();return;}
                 if(SwingUtilities.isRightMouseButton(e)){cancel();return;}
                 for(Hit h:new ArrayList<>(hits))if(h.area.contains(mx,my)){h.run.run();repaint();return;}
-                if(!menu&&inside())click(cell());
+                if(!menu&&inside()){
+                    if(e.isShiftDown()&&inspect<0){if(lab.build.locked())return;editTool(4);}
+                    click(cell());
+                }
             }
             public void mouseDragged(MouseEvent e){
                 if(drag!=null){dx+=(e.getX()-drag.x)/scale();dy+=(e.getY()-drag.y)/scale();drag=e.getPoint();clamp();}
@@ -50,6 +54,9 @@ public class App extends JPanel {
         };
         addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
         bind("ESCAPE",()->{if(!menu){if(inspect>=0||tool!=-1)cancel();else menu=true;}});
+        String[] shortcuts={"S","M","control V","control C","control Z","control Y","A"};
+        for(int k=0;k<shortcuts.length;k++){int action=k+4;bind(shortcuts[k],()->editTool(action));}
+        bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
         bind("F5",()->{if(!menu)save();});bind("F9",()->load(slot));
         for(int k=0;k<3;k++){int n=k;bind(""+(k+1),()->{if(!menu)choose(n);});}
@@ -66,11 +73,53 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*.79)+400)/80),y=(int)Math.floor(((my-430-dy)/(zoom*.79)+320)/80);
         return x<0||y<0||x>=10||y>=8?-1:y*10+x;
     }
-    void cancel(){inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
-    void choose(int n){inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
+    void cancel(){if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void choose(int n){lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
+    void editTool(int action){
+        if(menu||inspect>=0)return;
+        Construction b=lab.build;
+        if(b.locked()){message="Finish the batch before editing.";return;}
+        switch(action){
+            case 4->{tool=4;port=-1;message="Click machines to select. M moves, Ctrl+C copies, Ctrl+V pastes. A activates a spare.";}
+            case 5->{if(b.selected.isEmpty()){message="Select equipment first.";return;}tool=5;message="Click the new top-left tile for the selected group.";}
+            case 6->{if(b.clipboard.isEmpty()){message="Copy equipment first.";return;}tool=6;message="Click the top-left tile to paste spare equipment.";}
+            case 7->{if(!b.selected.isEmpty()){b.clipboard=b.selection();message="Copied "+b.clipboard.size()+". Press Ctrl+V to paste.";}}
+            case 8,9->{boolean ok=b.history(action==8);cancel();message=ok?"Layout restored.":"No more edits in that direction.";}
+            case 11->{
+                if(b.selected.isEmpty()||b.selected.first()<3){message="Select only spare machines to delete.";return;}
+                if(b.edit(()->{for(int id:b.selected.descendingSet())b.copies.remove(id-3);},false)){
+                    cancel();message="Spare equipment removed. Ctrl+Z to restore.";
+                }
+            }
+            case 10->{
+                if(b.selected.size()!=1||b.selected.first()<3){message="Select one spare (S) to put it in service.";return;}
+                if(b.activate(b.selected.first())){cancel();message="Spare switched into service.";}else message="No clear pipe route.";
+            }
+        }
+    }
+    boolean place(int c,boolean preview){
+        if(c<0||lab.at(c)>=0)return false;
+        return lab.build.edit(()->{lab.place(tool,c);if(auto)lab.auto();},preview);
+    }
+    void connect(){
+        if(lab.build.edit(lab::auto,false)){
+            if(lab.connected())cancel();else message="Place all three machines first.";
+        }else message="Route blocked or batch active. Try a different pipe level.";
+    }
     void click(int c){
         if(c<0||inspect>=0)return;
         int n=lab.at(c);
+        Construction b=lab.build;
+        if(tool>=4){
+            if(b.locked()){message="Finish the batch before editing.";return;}
+            if(tool==4){
+                if(n>=0&&!b.selected.add(n))b.selected.remove(n);
+                message=b.selected.size()+" selected   /   M move   /   Ctrl+C copy   /   Ctrl+V paste   /   A activate spare";
+            }else if(b.transfer(c,tool==6,false)){cancel();message="Layout updated. Ctrl+Z to undo.";}
+            else message="No space or blocked pipe route. Try another tile.";
+            return;
+        }
+        if(n>=3){message="Spare "+Lab.TOOLS[b.unit(n).type()]+". Select it and press A to activate.";return;}
         if(tool==-1){
             inspect=n;
             if(n>=0)message=switch(n){case 0->"Feed: 2 L solution with 6 g training dye and 5 g suspended grit.";case 1->"Filter: "+lab.grit+" g grit captured. Dissolved dye passes through.";default->"Receiver: "+(lab.ready?lab.volume()+" L ready for inspection.":"Waiting for a finished batch.");};
@@ -80,12 +129,11 @@ public class App extends JPanel {
         if(tool==3){
             if(n<0)return;
             if(port<0){port=n;message="Selected "+Lab.TOOLS[n]+". Click a neighboring stage.";return;}
-            if(Math.abs(port-n)==1){lab.linked[Math.min(port,n)]=true;message="Pipe connected.";if(lab.connected())tool=-1;}
+            if(Math.abs(port-n)==1){message=b.edit(()->lab.linked[Math.min(port,n)]=true,false)?"Pipe connected.":"No clear route. Change pipe level.";if(lab.connected())tool=-1;}
             else message="Connect feed to filter, then filter to receiver.";
             port=-1;return;
         }
-        if(!lab.place(tool,c)){message="That tile is occupied.";return;}
-        if(auto)lab.auto();
+        if(!place(c,false)){message="Footprint or pipe route blocked. Try another tile.";return;}
         for(int i=0;i<3;i++)if(lab.pos[i]<0){choose(i);return;}
         if(!lab.connected())choose(3);else{tool=-1;message="Line connected. Start filtration in the order panel.";}
     }
@@ -177,7 +225,8 @@ public class App extends JPanel {
     }
     boolean hasSave(){return Files.exists(path(1))||Files.exists(path(2))||Files.exists(path(3));}
     void pipeSettings(){
-        JPanel rows=new JPanel(new GridLayout(0,4,10,8));
+        JPanel rows=new JPanel(new GridLayout(0,5,8,8));
+        ArrayList<JComboBox<Construction.Layer>> levels=new ArrayList<>();
         int[] tint=lab.tint.clone();
         ArrayList<JComboBox<Lab.Pipe>> materials=new ArrayList<>();
         for(int i=0;i<2;i++){
@@ -185,6 +234,8 @@ public class App extends JPanel {
             rows.add(new JLabel(Lab.TOOLS[i]+" → "+Lab.TOOLS[i+1]));
             JComboBox<Lab.Pipe> choices=new JComboBox<>(Lab.Pipe.values());
             choices.setSelectedItem(lab.pipes[i]);materials.add(choices);rows.add(choices);
+            var level=new JComboBox<>(Construction.Layer.values());
+            level.setSelectedItem(lab.build.layers[i]);level.setEnabled(!lab.build.locked());levels.add(level);rows.add(level);
             JButton paint=new JButton(),reset=new JButton("Natural finish");
             Runnable refresh=()->{
                 Lab.Pipe m=(Lab.Pipe)choices.getSelectedItem();
@@ -204,6 +255,9 @@ public class App extends JPanel {
         }
         if(JOptionPane.showConfirmDialog(this,rows,"Pipe finishes",JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION){
+            if(!lab.build.locked()&&!lab.build.edit(()->{
+                for(int i=0;i<2;i++)lab.build.layers[i]=(Construction.Layer)levels.get(i).getSelectedItem();
+            },false)){info("No route at that level. Previous layout retained.");return;}
             for(int i=0;i<2;i++){
                 lab.pipes[i]=(Lab.Pipe)materials.get(i).getSelectedItem();
                 lab.tint[i]=tint[i];
@@ -213,7 +267,9 @@ public class App extends JPanel {
     void pipe(int x,int y,int u,int v,boolean flow,int index){
         Lab.Pipe m=index<0?Lab.Pipe.STEEL:lab.pipes[index];
         Color base=color(index<0||lab.tint[index]<0?m.rgb:lab.tint[index]);
-        GeneralPath p=new GeneralPath();p.moveTo(x,y);p.lineTo(u,y);p.lineTo(u,v);
+        GeneralPath p=new GeneralPath();p.moveTo(x,y);
+        if(route==null){p.lineTo(u,y);p.lineTo(u,v);}
+        else for(int cell:route)p.lineTo(cell%10*80-360,cell/10*80-280);
         Color face=m==Lab.Pipe.GLASS?new Color(base.getRed(),base.getGreen(),base.getBlue(),135):base;
         g.setStroke(new BasicStroke(16,1,1));
         g.setColor(m==Lab.Pipe.GLASS?new Color(45,77,84,110):base.darker().darker());g.draw(p);
@@ -288,6 +344,12 @@ public class App extends JPanel {
     }
     int x(int i){return lab.pos[i]%10*80-360;}
     int y(int i){return lab.pos[i]/10*80-280;}
+    void outline(int cell,int h,int rgb){
+        int x=cell%10*80-398,y=cell/10*80-318;
+        g.setColor(new Color(rgb|0x37000000,true));g.fillRoundRect(x,y,76,h*80-4,10,10);
+        g.setColor(color(rgb));g.setStroke(new BasicStroke(4));g.drawRoundRect(x,y,76,h*80-4,10,10);
+        g.setStroke(new BasicStroke(1));
+    }
     void floor(){
         Graphics2D orig=g;g=(Graphics2D)g.create();g.clipRect(24,132,904,596);
         box(24,76,904,652,0x263942,0);
@@ -302,13 +364,47 @@ public class App extends JPanel {
             if(grid){box(x+3,y+2,74,2,0xffffff,2);box(x+3,y+77,74,1,0xd3dadc,1);}
         }
         Garage.light(g);
-        for(int i=0;i<2;i++)if(lab.linked[i])pipe(x(i),y(i),x(i+1),y(i+1),lab.running,i);
-        for(int i=0;i<3;i++)if(lab.pos[i]>=0)machine(x(i),y(i),i,1,fill(i),port==i);
+        Construction b=lab.build;
+        int[][] routes=b.routes();
+        if(routes!=null)for(int level=2;level>=0;level--)for(int i=0;i<2;i++){
+            if(routes[i]==null||b.layers[i].ordinal()!=level)continue;
+            if(level>0)g.setComposite(AlphaComposite.SrcOver.derive(level==1?.65f:.42f));
+            route=routes[i];pipe(x(i),y(i),x(i+1),y(i+1),lab.running,i);route=null;
+            g.setComposite(AlphaComposite.SrcOver);
+        }
+        for(int i=0;i<b.size();i++){
+            Construction.Unit u=b.unit(i);
+            if(u.cell()<0)continue;
+            int x=u.cell()%10*80-360,y=u.cell()/10*80-280;
+            if(u.height()==2){
+                box(x-34,y,68,112,0x45565d,12);
+                g.setPaint(new GradientPaint(x-32,y,color(0x778990),x+5,y,color(0xe6eeef),true));
+                g.fillRoundRect(x-31,y+10,62,98,10,10);
+                box(x-26,y+48,52,5,0x52656a,2);box(x-26,y+91,52,5,0x52656a,2);
+                box(x-8,y+59,16,27,0x263a43,5);
+                int gauge=(int)(i<3?fill(u.type())*23:0);
+                box(x-6,y+84-gauge,12,gauge,BLUE,2);
+            }
+            machine(x,y,u.type(),1,i<3?fill(u.type()):0,false);
+            if(i>=3){
+                box(x+12,y-35,22,22,0x354853,6);txt("S",x+18,y-19,14,0xffffff);
+            }
+            if(b.selected.contains(i)||port==i)outline(u.cell(),u.height(),0x1976ef);
+        }
         int c=cell();
-        if(c>=0&&tool>=0&&!lab.running&&!lab.ready){
-            int x=c%10*80-360,y=c/10*80-280;
-            g.setColor(color(GREEN));g.drawRoundRect(x-38,y-38,76,76,12,12);
-            if(tool<3&&lab.at(c)<0){g.setComposite(AlphaComposite.SrcOver.derive(.65f));machine(x,y,tool,1,.5,false);}
+        if(c>=0&&tool>=0&&!b.locked()){
+            if(tool<3)outline(c,b.heights[tool],place(c,true)?GREEN:0xe73838);
+            else if(tool==5||tool==6){
+                var group=tool==6?b.clipboard:b.selection();
+                boolean ok=b.transfer(c,tool==6,true);
+                int left=9,top=7;
+                for(var u:group){left=Math.min(left,u.cell()%10);top=Math.min(top,u.cell()/10);}
+                for(var u:group){
+                    int col=c%10+u.cell()%10-left,row=c/10+u.cell()/10-top;
+                    if(col<10&&row<8)outline(row*10+col,u.height(),ok?GREEN:0xe73838);
+                }
+                if(!ok)outline(c,1,0xe73838);
+            }
         }
         g.dispose();g=orig;
     }
@@ -342,18 +438,21 @@ public class App extends JPanel {
         else if(lab.ready){
             if(lab.extra==lab.target())button("Deliver batch",964,533,270,48,true,()->{lab.ship();message=lab.complete()?"Campaign complete. Three batches delivered.":"Delivered! Total shipments: "+lab.sold;});
             else button("Add 1 L water",964,533,270,48,true,lab::dilute);
-        }else if(!lab.connected())button("Connect automatically",964,533,270,48,true,()->{lab.auto();if(lab.connected())cancel();else message="Place all three machines first.";});
+        }else if(!lab.connected())button("Connect automatically",964,533,270,48,true,this::connect);
         else button(lab.running?(lab.speed==0?"Resume":"Pause"):"Start filtration",964,533,270,48,true,()->{
             if(lab.running){pause();}
-            else if(lab.start()){tool=-1;message="The filter traps grit while dissolved dye passes through."; }
+            else if(lab.start()){cancel();message="The filter traps grit while dissolved dye passes through."; }
         });
-        button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,270,42,auto,()->{auto=!auto;if(auto){lab.auto();if(lab.connected())cancel();}});
+        button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,270,42,auto,()->{auto=!auto;if(auto&&!lab.build.locked())connect();});
         button("Reset view",964,656,130,43,false,this::reset);
         button("Settings",1104,656,130,43,false,this::settings);
         for(int i=0;i<4;i++){int n=i;button(i==3?"Link ports":(i+1)+"  "+Lab.TOOLS[i],24+i*154,742,146,43,tool==i,()->choose(n));}
         button("Inspect",642,742,108,43,tool==-1,this::cancel);
-        button("Pipe finishes",761,742,144,43,false,this::pipeSettings);
-        txt("Wheel zoom   /   Middle drag   /   Space pause",919,770,14,MUTED);
+        button("Pipes / levels",761,742,144,43,false,this::pipeSettings);
+        button("Select",916,742,86,43,tool==4,()->editTool(4));
+        button("Move",1010,742,76,43,tool==5,()->editTool(5));
+        button("Undo",1094,742,76,43,false,()->editTool(8));
+        button("Redo",1178,742,78,43,false,()->editTool(9));
         box(24,82,750,40,0xced8da,6);box(24,82,6,40,GREEN,2);txt(message,38,108,16,INK);
         button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
         if(inspect>=0)Instruments.panel(this);
