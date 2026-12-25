@@ -33,7 +33,7 @@ final class Lab {
     boolean complete(){return mode.equals("Campaign") && sold>=3;}
     int target(){return (sold/3)%2==0?0:1;}
     int volume(){return 2+extra;}
-    int price(){return 120+target()*30;}
+    int price(){return 120+target()*30+(build.room==null||build.room.site==null?0:build.room.site.research.bonuses[2]);}
     boolean connected(){return linked[0] && linked[1];}
     void auto(){for(int i=0;i<2;i++) linked[i]=pos[i]>=0 && pos[i+1]>=0;}
     int at(int cell){return build.at(cell);}

@@ -1,0 +1,100 @@
+# discipline | stable ID | topic | identifying concept | default bonus
+General|mass|Mass balance|Accounts for all material entering and leaving a system|yield
+General|volume|Volume measurement|Reads the space a sample occupies|storage
+General|moles|Mole accounting|Counts specified entities in units of amount of substance|study
+General|dilution|Dilution control|Lowers concentration by adding solvent|speed
+General|purity|Purity assessment|Measures how much of a sample is the target substance|yield
+General|density|Density mapping|Relates mass to occupied volume|storage
+General|phase|Phase identification|Distinguishes solids, liquids and gases|study
+General|solute|Solubility limits|Describes the maximum equilibrium concentration of a dissolved substance|storage
+General|sampling|Representative sampling|Selects a portion that reflects the bulk material|study
+General|precision|Measurement precision|Compares the spread of repeated readings|speed
+General|accuracy|Instrument accuracy|Compares a reading with a reference value|yield
+Organic|skeleton|Carbon skeletons|Tracks the arrangement of connected carbon atoms|study
+Organic|isomer|Structural isomers|Distinguishes different atom connections with the same molecular formula|study
+Organic|hydroxyl|Alcohol recognition|Identifies an OH group on a saturated carbon atom|yield
+Organic|ester|Ester recognition|Identifies a carbonyl carbon linked to an oxygen bearing another carbon group|study
+Organic|aromatic|Benzene ring models|Represents six carbon atoms with delocalized electrons in a planar ring|study
+Organic|polymer|Polymer chains|Models long molecules built from repeating units|storage
+Organic|sugars|Simple sugars|Classifies glucose and fructose as monosaccharides|yield
+Organic|lipids|Lipid partitioning|Studies how fats distribute between water and oil|storage
+Organic|chirality|Molecular chirality|Recognizes mirror images that cannot be superimposed|study
+Organic|pigment|Pigment dispersion|Distributes insoluble colored particles through a medium|speed
+Organic|conjugation|Conjugated systems|Models overlapping p orbitals along a chain|yield
+Inorganic|lattice|Ionic lattices|Describes repeating arrays of positive and negative ions|storage
+Inorganic|valence|Valence electrons|Tracks outer electrons involved in bonding|study
+Inorganic|crystal|Crystal symmetry|Classifies crystal patterns by symmetry operations|study
+Inorganic|hydrate|Crystalline hydrates|Counts water molecules within a crystal formula|storage
+Inorganic|silicate|Silicate frameworks|Models networks of silicon and oxygen in minerals|storage
+Inorganic|carbonate|Carbonate minerals|Groups calcite and aragonite by their shared polyatomic ion|yield
+Inorganic|coordination|Coordination compounds|Studies ligands surrounding a central metal atom or ion|study
+Inorganic|allotrope|Elemental allotropes|Compares diamond and graphite as forms of carbon|yield
+Inorganic|group|Periodic families|Compares elements in the same vertical column|study
+Inorganic|salt|Salt classification|Groups compounds by their constituent cations and anions|speed
+Inorganic|mineral|Mineral identification|Compares streak, hardness and cleavage of minerals|yield
+Physical|kinetics|Reaction kinetics|Describes how reaction rates change over time|speed
+Physical|diffusion|Molecular diffusion|Explains net spreading from higher to lower concentration in a simple solution|speed
+Physical|equilibrium|Dynamic equilibrium|Matches forward and reverse rates in a reversible reaction|study
+Physical|thermal|Thermal equilibrium|Identifies when bodies in thermal contact have no net heat flow|storage
+Physical|capacity|Heat capacity|Relates transferred heat to a temperature change without a phase change|study
+Physical|viscosity|Viscosity mapping|Measures resistance to flow|speed
+Physical|interface|Surface tension|Describes the tendency of a liquid surface to minimize its area|yield
+Physical|osmosis|Osmotic transport|Tracks solvent movement across a semipermeable membrane|storage
+Physical|vapor|Vapor pressure|Measures the pressure of vapor in equilibrium with its condensed phase|storage
+Physical|spectrum|Absorption spectra|Tracks which wavelengths a sample absorbs|study
+Physical|latent|Latent heat|Accounts for energy transferred during a phase transition at constant temperature|yield
+Electrochemistry|charge|Charge balance|Checks that a bulk neutral solution has balanced ionic charges|study
+Electrochemistry|ion|Ion migration|Tracks charged particles moving in an electric field|speed
+Electrochemistry|current|Current measurement|Measures charge passing a point per unit time|speed
+Electrochemistry|voltage|Potential difference|Measures energy transferred per unit charge between two points|study
+Electrochemistry|conductivity|Solution conductivity|Measures how readily a liquid carries electric current|yield
+Electrochemistry|resist|Electrical resistance|Relates voltage drop to current through a component|speed
+Electrochemistry|oxidation|Oxidation accounting|Tracks electron loss by a species|study
+Electrochemistry|reduction|Reduction accounting|Tracks electron gain by a species|study
+Electrochemistry|corrosion|Corrosion monitoring|Detects gradual degradation of metal by its environment|storage
+Electrochemistry|probe|Electrode calibration|Checks a sensing electrode against a reference standard|yield
+Electrochemistry|cell|Cell efficiency|Compares usable electrical output with available input energy|yield
+Materials|grain|Grain structure|Examines boundaries between crystals in a polycrystalline solid|study
+Materials|hardness|Hardness testing|Measures resistance to local indentation|storage
+Materials|elastic|Elastic recovery|Measures return to original shape after a load is removed|yield
+Materials|fatigue|Fatigue life|Estimates damage from repeated loading cycles|storage
+Materials|porosity|Porosity control|Measures the fraction of volume occupied by voids|speed
+Materials|wetting|Surface wetting|Uses contact angle to assess how a droplet spreads|speed
+Materials|optics|Optical transmission|Compares light passing through different sheets of material|study
+Materials|composite|Composite design|Combines a reinforcing phase with a surrounding matrix|storage
+Materials|ceramic|Ceramic inspection|Checks fired components for cracks and glaze defects|yield
+Materials|adhesion|Coating adhesion|Evaluates how tightly a coating binds to its substrate|storage
+Materials|expansion|Thermal expansion|Measures dimensional changes as temperature varies|yield
+Industrial|throughput|Throughput analysis|Counts finished units per unit time|speed
+Industrial|bottleneck|Bottleneck analysis|Identifies the stage limiting total output|speed
+Industrial|inventory|Inventory planning|Forecasts stock needed between deliveries|storage
+Industrial|changeover|Changeover scheduling|Reduces time spent switching between product batches|speed
+Industrial|queue|Queue management|Tracks work waiting at each station|storage
+Industrial|quality|Quality assurance|Plans checks to keep output within specifications|yield
+Industrial|loss|Loss accounting|Locates missing material in process records|yield
+Industrial|capacity|Capacity planning|Matches available production resources to forecast demand|storage
+Industrial|maintenance|Preventive maintenance|Schedules service before expected equipment wear causes downtime|speed
+Industrial|trace|Batch traceability|Links a finished batch to its original input records|study
+Industrial|cost|Unit economics|Divides total production cost by saleable output|yield
+Automation|feedback|Feedback control|Uses measured output to correct a deviation from a target|speed
+Automation|sensor|Sensor validation|Compares sensor readings against known reference inputs|study
+Automation|actuator|Actuator control|Converts a control signal into physical motion|speed
+Automation|sequence|Sequence control|Runs operations in a specified order|speed
+Automation|logging|Data logging|Records time-stamped process measurements|study
+Automation|sorting|Robotic sorting|Directs items to bins based on measured properties|storage
+Automation|vision|Machine vision|Uses images to recognize product defects|yield
+Automation|position|Position feedback|Measures where a moving component is relative to its target|speed
+Automation|alarm|Alarm management|Prioritizes alerts based on urgency|study
+Automation|tracking|Stock sensors|Reports the remaining fill level of storage vessels|storage
+Automation|repeat|Robot repeatability|Measures how closely a robot returns to a taught position|yield
+Environmental|cycle|Water reuse|Returns treated process water to another use|yield
+Environmental|waste|Waste sorting|Separates discarded materials into recovery streams|storage
+Environmental|turbidity|Turbidity monitoring|Assesses cloudiness through light scattering|study
+Environmental|footprint|Carbon accounting|Expresses greenhouse gas emissions as carbon dioxide equivalents|study
+Environmental|energy|Energy recovery|Captures waste heat for another process|speed
+Environmental|lifecycle|Life cycle assessment|Examines impacts from raw material extraction through disposal|study
+Environmental|runoff|Runoff management|Tracks water flowing over land after rainfall|storage
+Environmental|recycle|Material recycling|Returns recovered solids to new products|yield
+Environmental|air|Air quality monitoring|Tracks airborne particle concentrations|study
+Environmental|resource|Resource intensity|Measures resource use per unit of finished output|speed
+Environmental|circular|Circular production|Keeps materials in use by repair, reuse and recovery|yield

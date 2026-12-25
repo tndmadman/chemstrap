@@ -74,6 +74,46 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void network(App a,Path dir)throws Exception{
+        Factory f=new Factory(new Lab("Career",1000000));Research r=f.research;
+        check(Research.Tech.ALL.size()>=500);
+        ResearchPanel controls=new ResearchPanel(f);
+        TechMap map=new TechMap(controls);controls.map=map;map.setSize(1120,635);layout(map);
+        for(int i=0;i<2;i++){
+            map.canvas.vertical=i==1;
+            var cells=new HashSet<java.awt.Rectangle>();
+            for(var t:Research.Tech.ALL.values())check(cells.add(map.canvas.boundsOf(t)));
+            map.select(Research.Tech.ANALYSIS,true);layout(map);check(map.dependencies.getComponent(0).getHeight()>0);
+            var image=new BufferedImage(1120,635,BufferedImage.TYPE_INT_RGB);
+            var g=image.createGraphics();map.printAll(g);g.dispose();
+            ImageIO.write(image,"png",Path.of("build/tech"+i+".png").toFile());
+        }
+        map.search.setText("Viscosity mapping");check(map.found.size()==5);
+        map.advance();check(map.selected.title.equals("Viscosity mapping II"));
+        map.search.setText("");map.branch.setSelectedIndex(9);check(map.found.size()>=55);
+        r.progress=10000000;
+        check(!r.unlock(Research.Tech.ALL.get("INTEGRATION"),1));
+        var seen=new HashSet<String>();
+        for(var t:Research.Tech.ALL.values()){
+            check(seen.add(t.title)&&t.answers.length==3&&new HashSet<>(java.util.Arrays.asList(t.answers)).size()==3);
+            int cash=f.active.cash;long before=r.progress;
+            check(!r.unlock(t,(t.answer+1)%3)&&cash==f.active.cash&&before==r.progress);
+            check(r.unlock(t,t.answer)&&!r.unlock(t,t.answer));
+            check(f.active.cash==cash-t.cost&&r.progress==before-t.points*20L);
+        }
+        check(r.known.size()==Research.Tech.ALL.size()&&f.active.price()>120&&f.room().speedPercent()>125&&r.capacity()>2);
+        Path file=dir.resolve("network.dat");
+        try(var out=new java.io.DataOutputStream(Files.newOutputStream(file))){
+            out.writeUTF("ChemStrap-Factory-3");out.writeLong(19);out.writeInt(0);out.writeInt(1);out.writeUTF("METER");
+            out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
+            out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeInt(1);
+            out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);f.active.write(out);
+        }
+        Factory old=Factory.load(file);Files.delete(file);
+        check(old.research.known.contains(Research.Tech.METER)&&old.research.progress==19);
+        f.save(file);Factory next=Factory.load(file);Files.delete(file);
+        check(next.research.known.equals(r.known)&&java.util.Arrays.equals(next.research.bonuses,r.bonuses));
+    }
     static void specialization(App a,Path dir)throws Exception{
         a.begin("Career",1500);
         Factory f=a.factory;Research r=f.research;
@@ -187,7 +227,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -251,7 +291,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

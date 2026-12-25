@@ -11,7 +11,7 @@ final class ResearchPanel extends JPanel {
     final Lab line;
     final JLabel summary=new JLabel(),stock=new JLabel(),stats=new JLabel(),feedback=new JLabel(" ");
     final JButton assign=new JButton(),store=new JButton("Store 2 L"),take=new JButton("Retrieve 2 L");
-    final JButton[] nodes=new JButton[Research.Tech.values().length];
+    TechMap map;
     final JCheckBox climate;
     ResearchPanel(Factory f){
         super(new BorderLayout(12,12));
@@ -36,55 +36,54 @@ final class ResearchPanel extends JPanel {
         assign.addActionListener(e->{research.assign(line);refresh();});
         store.addActionListener(e->{if(research.store())feedback.setText("Stored one clear batch without selling it.");refresh();});
         take.addActionListener(e->{if(research.retrieve())feedback.setText("Batch moved to the receiver for delivery.");refresh();});
-        actions.add(stock);actions.add(new JLabel("Technology tree    •    Select an available upgrade to answer its challenge."));
+        actions.add(stock);
         body.add(actions,BorderLayout.NORTH);
-        JPanel tree=new JPanel(new GridLayout(3,1,0,6));tree.setOpaque(false);
-        JPanel middle=new JPanel(new GridLayout(1,2,8,0));middle.setOpaque(false);
-        for(Research.Tech t:Research.Tech.values()){
-            JButton node=new JButton();node.addActionListener(e->challenge(t));nodes[t.ordinal()]=node;
-            if(t==Research.Tech.METER){tree.add(node);tree.add(middle);}
-            else if(t==Research.Tech.ANALYSIS)tree.add(node);
-            else middle.add(node);
-        }
-        tree.setPreferredSize(new Dimension(690,225));body.add(tree);
+        JTextArea tips=new JTextArea("Open the Technology network tab to unlock upgrades. Start with Precision metering, then unlock Flow control and Stackable storage. Automated analysis opens the nine disciplines.\n\nCash and RP are spent only after a correct answer.");
+        tips.setLineWrap(true);tips.setWrapStyleWord(true);tips.setEditable(false);tips.setBorder(new EmptyBorder(18,18,18,18));
+        body.add(tips);
         add(body);add(feedback,BorderLayout.SOUTH);refresh();
+    }
+    int ask(Research.Tech t){
+        JComboBox<String> choices=new JComboBox<>(t.answers);
+        choices.setSelectedIndex(-1);
+        if(JOptionPane.showConfirmDialog(this,new Object[]{t.question,choices},t.title,JOptionPane.OK_CANCEL_OPTION,JOptionPane.QUESTION_MESSAGE)!=0)return -1;
+        return choices.getSelectedIndex();
     }
     void challenge(Research.Tech t){
         if(!research.blocked(t).isEmpty()){
             feedback.setText(t+"   •   "+research.blocked(t));return;
         }
-        int answer=JOptionPane.showOptionDialog(this,t.question,t.title,JOptionPane.DEFAULT_OPTION,
-            JOptionPane.QUESTION_MESSAGE,null,t.answers,null);
+        int answer=ask(t);
         if(answer<0)return;
         boolean passed=research.unlock(t,answer);
         feedback.setText((passed?"Unlocked. ":"Try again. No charge. ")+t.explanation);
         refresh();
+        JOptionPane.showMessageDialog(this,feedback.getText(),t.title,JOptionPane.INFORMATION_MESSAGE);
     }
     void refresh(){
-        int rate=0;
-        for(var r:factory.rooms)for(var l:r.lines)if(l.assigned)rate+=research.rate(r);
-        stats.setText("Batch cost "+(line.sandbox()?"free":"$"+line.batchCost())+"     •     Speed "+room.speedPercent()+"%     •     Research "+research.rate(room)+" RP/s per filter");
-        summary.setText(research.points()+" RP     /     "+rate+" RP per sim second     /     "+(line.sandbox()?"Sandbox":"$"+line.cash)+(line.speed==0?"     PAUSED":""));
+        double rate=0;
+        for(var r:factory.rooms)for(var l:r.lines)if(l.assigned)rate+=research.rate(r)+research.bonuses[3]/20.;
+        stats.setText("Batch cost "+(line.sandbox()?"free":"$"+line.batchCost())+"     •     Speed "+room.speedPercent()+"%     •     Research "+(research.rate(room)+research.bonuses[3]/20.)+" RP/s per filter");
+        summary.setText(research.points()+" RP     /     "+String.format(java.util.Locale.ROOT,"%.2f",rate)+" RP per sim second     /     "+(line.sandbox()?"Sandbox":"$"+line.cash)+(line.speed==0?"     PAUSED":""));
         assign.setEnabled(line.pos[1]>=0&&!line.ready&&!line.running&&!line.complete());
         assign.setText(line.assigned?"Release filter":line.pos[1]<0?"Place a filter first":"Assign filter");
         store.setEnabled(line.ready&&line.extra==0&&research.stored<research.capacity());
         take.setEnabled(research.stored>0&&!line.build.locked()&&line.pos[2]>=0&&!line.complete());
         stock.setText("Shared storage   "+research.stored+" / "+research.capacity()+" batches     •     Clear, undiluted 2 L batches only");
-        for(Research.Tech t:Research.Tech.values()){
-            String block=research.blocked(t);
-            JButton b=nodes[t.ordinal()];
-            b.setForeground(new Color(App.INK));
-            b.setToolTipText(block.isEmpty()?t.effect:block);
-            b.setBackground(new Color(research.known.contains(t)?0xb6e6c7:block.isEmpty()?0xd4e8ff:0xe5e9eb));
-            String label="<html><center><b>"+t.title+"</b>   "+t.points+" RP"+(line.sandbox()?"":" + $"+t.cost)+"<br>"+t.effect+"<br>"+(block.isEmpty()?"Start challenge":block)+"</center></html>";
-            if(!label.equals(b.getText()))b.setText(label);
-        }
+        if(map!=null)map.refresh();
     }
     static void open(App app){
         ResearchPanel p=new ResearchPanel(app.factory);
         Timer refresh=new Timer(500,e->p.refresh());
         refresh.start();
-        try{JOptionPane.showMessageDialog(app,p,"Room controls and research",JOptionPane.PLAIN_MESSAGE);}
+        JTabbedPane tabs=new JTabbedPane();tabs.addTab("Room controls",p);
+        p.map=new TechMap(p);tabs.addTab("Technology network",p.map);
+        JDialog d=new JDialog(SwingUtilities.getWindowAncestor(app),"ChemStrap   /   Research",Dialog.ModalityType.APPLICATION_MODAL);
+        d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(tabs);
+        Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        d.setSize(Math.min(1140,screen.width),Math.min(690,screen.height));d.setLocationRelativeTo(app);
+        d.getRootPane().registerKeyboardAction(e->d.dispose(),KeyStroke.getKeyStroke("ESCAPE"),WHEN_IN_FOCUSED_WINDOW);
+        try{d.setVisible(true);}
         finally{refresh.stop();app.cancel();app.message=app.factory.label(app.lab);}
     }
 }

@@ -8,6 +8,8 @@ echo Compiling ChemStrap...
 (for %%F in (src\main\java\com\tndmadman\chemstrap\*.java) do echo "src/main/java/com/tndmadman/chemstrap/%%~nxF") > "build\sources.txt"
 javac --release 17 -encoding UTF-8 -d "build\classes" @"build\sources.txt"
 if errorlevel 1 goto failed
+copy /Y "src\main\resources\research.txt" "build\classes\research.txt" >nul
+if errorlevel 1 goto failed
 if /I "%~1"=="--check" (
     java -Djava.awt.headless=true -cp "build\classes" com.tndmadman.chemstrap.Check
 ) else (

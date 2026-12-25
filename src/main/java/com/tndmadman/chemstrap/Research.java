@@ -4,28 +4,108 @@ import java.io.*;
 import java.util.*;
 
 final class Research {
-    enum Tech {
-        METER("Precision metering",8,40,"Save $2 on every batch.",
-            "6 g of dye in 2 L gives what concentration?","2 g/L|3 g/L|6 g/L",1,"Divide the dye mass by the solution volume."),
-        FLOW("Flow control",15,70,"Add 25% of base production speed.",
-            "Which component passes through the particle filter?","Dissolved dye|Suspended grit|Neither",0,"The filter catches grit, but the dissolved dye stays in solution.",METER),
-        RACK("Stackable storage",12,60,"Double shared batch storage.",
-            "How many 2 L batches fit in 12 L?","4|5|6",2,"Divide the available volume by the volume of one batch.",METER),
-        ANALYSIS("Automated analysis",20,100,"Double research output and save another $2 per batch.",
-            "Adding 1 L of water to 2 L containing 6 g of dye gives what concentration?","3 g/L|2 g/L|1 g/L",1,"The same 6 g of dye now occupies 3 L.",FLOW,RACK);
-        final String title,effect,question,explanation;
+    static final class Tech {
+        static final String[] FIELDS={"General chemistry","Organic chemistry","Inorganic chemistry","Physical chemistry","Electrochemistry","Materials science","Industrial engineering","Automation and robotics","Environmental chemistry"};
+        static final String[] KEYS={"General","Organic","Inorganic","Physical","Electrochemistry","Materials","Industrial","Automation","Environmental"};
+        static final int[] COLORS={0x2878dd,0x24865d,0x7761c3,0x087e9d,0xc58c08,0xb05286,0xdc6921,0x485d8c,0x618523};
+        static final Map<String,Tech> ALL=new LinkedHashMap<>();
+        static final String[] BONUS={"speed","storage","yield","study"};
+        static final String[] BENEFITS={"+1 percentage point of base production speed","+1 shared storage slot","+$1 per delivered batch","+1 RP per 20 simulated seconds per assigned filter"};
+        final String id,title,effect,question,explanation;
+        final int branch,depth,bonus,points,cost,answer;
         final String[] answers;
-        final int points,cost,answer;
         final Tech[] needs;
-        Tech(String t,int p,int cash,String effect,String q,String choices,int answer,String why,Tech... needs){
-            title=t;points=p;cost=cash;this.effect=effect;question=q;answers=choices.split("[|]");
-            this.answer=answer;explanation=why;this.needs=needs;
+        Tech(String id,int branch,int depth,int bonus,String title,int points,int cost,String effect,
+             String question,String choices,int answer,String explanation,Tech... needs){
+            this.id=id;this.branch=branch;this.depth=depth;this.bonus=bonus;this.title=title;this.points=points;this.cost=cost;
+            this.effect=effect;this.question=question;this.answers=choices.split("[|]");this.answer=answer;this.explanation=explanation;this.needs=needs;
+            if(ALL.putIfAbsent(id,this)!=null)throw new IllegalArgumentException("Duplicate technology "+id);
+        }
+        static final Tech METER=new Tech("METER",4,0,-1,"Precision metering",8,40,"Save $2 on every batch.",
+            "6 g of dye in 2 L gives what concentration?","2 g/L|3 g/L|6 g/L",1,"Divide the dye mass by the solution volume.");
+        static final Tech FLOW=new Tech("FLOW",3,1,-1,"Flow control",15,70,"Add 25% of base production speed.",
+            "Which component passes through the particle filter?","Dissolved dye|Suspended grit|Neither",0,"The filter catches grit while dissolved dye passes.",METER);
+        static final Tech RACK=new Tech("RACK",5,1,-1,"Stackable storage",12,60,"Double base storage capacity.",
+            "How many 2 L batches fit in 12 L?","4|5|6",2,"Divide the available volume by the volume of one batch.",METER);
+        static final Tech ANALYSIS=new Tech("ANALYSIS",4,2,-1,"Automated analysis",20,100,"Double base research output and save another $2 per batch.",
+            "Adding 1 L of water to 2 L containing 6 g of dye gives what concentration?","3 g/L|2 g/L|1 g/L",1,"The same 6 g of dye now occupies 3 L.",FLOW,RACK);
+        static {
+            try(var stream=Tech.class.getResourceAsStream("/research.txt")){
+                if(stream==null)throw new IOException("Missing research.txt. Rebuild using the launcher.");
+                try(var reader=new BufferedReader(new InputStreamReader(stream,java.nio.charset.StandardCharsets.UTF_8))){
+                    populate(reader.lines().toList());
+                }
+            }catch(IOException e){throw new ExceptionInInitializerError(e);}
+        }
+        static void populate(List<String> lines){
+            var topics=new ArrayList<List<String[]>>();
+            for(String field:FIELDS)topics.add(new ArrayList<>());
+            Set<String> names=new HashSet<>();
+            for(String line:lines){
+                if(line.isBlank()||line.startsWith("#"))continue;
+                String[] a=line.split("[|]",-1);
+                if(a.length!=5||Arrays.stream(a).anyMatch(String::isBlank)||!a[1].matches("[a-z0-9_-]+")||
+                    !names.add(a[2])||!Arrays.asList(KEYS).contains(a[0])||!Arrays.asList(BONUS).contains(a[4]))
+                    throw new IllegalArgumentException("Invalid research row: "+line);
+                topics.get(Arrays.asList(KEYS).indexOf(a[0])).add(a);
+            }
+            int max=topics.stream().mapToInt(List::size).max().orElseThrow();
+            Tech[] last=new Tech[FIELDS.length];Arrays.fill(last,ANALYSIS);
+            for(int k=0;k<max;k++){
+                Tech[] prior=last.clone();
+                for(int b=0;b<FIELDS.length;b++){
+                    var group=topics.get(b);
+                    if(group.size()<3)throw new IllegalArgumentException("Need 3 topics for "+FIELDS[b]);
+                    if(k>=group.size())continue;
+                    String[] a=group.get(k);
+                    for(int rank=1;rank<=5;rank++){
+                        int index=k*5+rank;
+                        int effect=(Arrays.asList(BONUS).indexOf(a[4])+rank-1)%4;
+                        String id=a[0]+"."+a[1]+"."+rank;
+                        int answer=Math.floorMod(id.hashCode(),3);
+                        int n=2+(index+b)%8,m=2+(index*3+b)%9;
+                        String question,why;String[] options=new String[3];
+                        if(rank==1||rank==4){
+                            boolean reverse=rank==4;
+                            question=reverse?"Which description fits "+a[2]+"?":"Which topic matches this description?\n"+a[3];
+                            for(int i=0;i<3;i++)options[(answer+i)%3]=group.get((k+i)%group.size())[reverse?3:2];
+                            why=a[2]+" — "+a[3]+".";
+                        }else{
+                            int value;
+                            if(rank==2){
+                                value=n*m;question="A sample contains "+n+" g/L of dissolved dye in "+m+" L. How many grams of dye?";
+                                why="Concentration × volume = "+value+" g.";
+                            }else if(rank==3){
+                                value=n;question="A sample has mass "+n*m+" g and volume "+m+" mL. What is its density in g/mL?";
+                                why="Mass divided by volume = "+value+" g/mL.";
+                            }else{
+                                value=m;question="A process recovers "+(n*m-m)+" g from an initial "+n*m+" g. How many grams remain unaccounted for?";
+                                why="Input minus recovered mass = "+value+" g.";
+                            }
+                            for(int i=0;i<3;i++)options[(answer+i)%3]=""+(i==0?value:i==1?value+1:value-1);
+                        }
+                        Tech[] deps=rank==1&&k>0?new Tech[]{last[b],prior[(b+1)%last.length]}:new Tech[]{last[b]};
+                        last[b]=new Tech(id,b,index+2,effect,a[2]+" "+new String[]{"","I","II","III","IV","V"}[rank],
+                            6+index*2,15+index*3,BENEFITS[effect],question,String.join("|",options),answer,why,deps);
+                    }
+                }
+            }
+            new Tech("INTEGRATION",4,max*5+3,2,"Integrated laboratory",160,300,"+$1 per delivery and 25% additional base production speed",
+                "Combining 2 L at 3 g/L with 1 L of water gives what concentration if volumes add?","1 g/L|2 g/L|3 g/L",1,"6 g in 3 L gives 2 g/L.",last);
+            for(Tech t:ALL.values())for(Tech need:t.needs)
+                if(need==null||ALL.get(need.id)!=need||need.depth>=t.depth)throw new IllegalArgumentException("Invalid dependency for "+t.id);
         }
         public String toString(){return title;}
     }
     final Factory site;
-    final EnumSet<Tech> known=EnumSet.noneOf(Tech.class);
-    long progress;
+    final Set<Tech> known=new LinkedHashSet<>();
+    final int[] bonuses=new int[4];
+    void recordTech(Tech t){
+        if(!known.add(t))throw new IllegalArgumentException("Duplicate unlock");
+        if(t.bonus>=0)bonuses[t.bonus]++;
+        if(t.id.equals("INTEGRATION"))bonuses[0]+=25;
+    }
+    long progress,remainder;
     int stored;
     Research(Factory site){this.site=site;}
     long points(){return progress/20;}
@@ -36,7 +116,7 @@ final class Research {
     int capacity(){
         int slots=0;
         for(var r:site.rooms)slots+=r.kind==Factory.Kind.STORAGE?r.width*r.height/8+(r.climate?4:0):1;
-        return slots*(known.contains(Tech.RACK)?2:1);
+        return slots*(known.contains(Tech.RACK)?2:1)+bonuses[1];
     }
     boolean climate(boolean on){
         var room=site.room();
@@ -69,16 +149,21 @@ final class Research {
         if(!blocked(t).isEmpty()||choice!=t.answer)return false;
         progress-=20L*t.points;
         if(!site.active.sandbox())site.active.cash-=t.cost;
-        known.add(t);return true;
+        recordTech(t);return true;
     }
     void write(DataOutputStream out)throws IOException{
         out.writeLong(progress);out.writeInt(stored);out.writeInt(known.size());
-        for(Tech t:known)out.writeUTF(t.name());
+        for(Tech t:known)out.writeUTF(t.id);
+    }
+    static Tech lookup(String id)throws IOException{
+        Tech t=Tech.ALL.get(id);
+        if(t==null)throw new IOException("Missing technology "+id);
+        return t;
     }
     void read(DataInputStream in)throws IOException{
         progress=in.readLong();stored=in.readInt();int count=in.readInt();
-        if(progress<0||stored<0||count<0||count>Tech.values().length)throw new IOException("Invalid research data");
-        try{for(int i=0;i<count;i++)known.add(Tech.valueOf(in.readUTF()));}
+        if(progress<0||stored<0||count<0||count>Tech.ALL.size())throw new IOException("Invalid research data");
+        try{for(int i=0;i<count;i++)recordTech(lookup(in.readUTF()));}
         catch(IllegalArgumentException e){throw new IOException("Unknown technology",e);}
     }
 }

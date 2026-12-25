@@ -57,7 +57,7 @@ final class Factory {
         int speedPercent(){
             int bonus=kind==Kind.INDUSTRIAL?(climate?75:50):0;
             if(site!=null&&site.research.known.contains(Research.Tech.FLOW))bonus+=25;
-            return 100+bonus;
+            return 100+bonus+(site==null?0:site.research.bonuses[0]);
         }
         int center;
         boolean contains(int c){
@@ -152,7 +152,12 @@ final class Factory {
         int steps=Lab.SPEED[active.speed];
         if(steps==0)return;
         for(Room r:rooms)for(Lab l:r.lines){
-            if(l.assigned)research.progress+=(long)steps*research.rate(r);
+            if(l.assigned){
+                research.progress+=(long)steps*research.rate(r);
+                research.remainder+=(long)steps*research.bonuses[3];
+                research.progress+=research.remainder/20;
+                research.remainder%=20;
+            }
             if(l.running){
                 l.fraction+=steps*r.speedPercent();
                 while(l.fraction>=100&&l.running){l.fraction-=100;l.step();}
@@ -209,7 +214,7 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-3");research.write(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-4");out.writeLong(research.remainder);research.write(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
@@ -223,10 +228,12 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean specialized=header.equals("ChemStrap-Factory-3");
+            boolean extended=header.equals("ChemStrap-Factory-4");
+            boolean specialized=extended||header.equals("ChemStrap-Factory-3");
             boolean modern=specialized||header.equals("ChemStrap-Factory-2");
             if(!modern&&!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
             Factory f=new Factory();
+            if(extended)f.research.remainder=in.readLong();
             if(specialized)f.research.read(in);
             int count=in.readInt();
             for(int i=0;i<count;i++){
