@@ -20,6 +20,7 @@ public class App extends JPanel {
     Lab lab;
     Graphics2D g;
     boolean menu=true,grid=true,auto=true;
+    int inspect=-1,testFrames;
     int tool=0,port=-1,mx=-1,my=-1,slot=1,previous=1;
     double zoom=1,dx,dy;
     String message="Select a tile for the feed tank.";
@@ -42,14 +43,14 @@ public class App extends JPanel {
             }
             public void mouseReleased(MouseEvent e){drag=null;}
             public void mouseWheelMoved(MouseWheelEvent e){
-                mouseMoved(e);if(menu||!inside())return;
+                mouseMoved(e);if(menu||inspect>=0||!inside())return;
                 double old=zoom;zoom=Math.max(1,Math.min(3,zoom*Math.pow(1.12,-e.getPreciseWheelRotation())));
                 dx=mx-476-(mx-476-dx)*zoom/old;dy=my-430-(my-430-dy)*zoom/old;clamp();
             }
         };
         addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
-        bind("ESCAPE",()->{if(!menu){if(tool!=-1)cancel();else menu=true;}});
-        bind("SPACE",()->{if(!menu){if(lab.speed==0)lab.speed=previous;else{previous=lab.speed;lab.speed=0;}}});
+        bind("ESCAPE",()->{if(!menu){if(inspect>=0||tool!=-1)cancel();else menu=true;}});
+        bind("SPACE",()->{if(!menu){pause();}});
         bind("F5",()->{if(!menu)save();});bind("F9",()->load(slot));
         for(int k=0;k<3;k++){int n=k;bind(""+(k+1),()->{if(!menu)choose(n);});}
     }
@@ -65,12 +66,13 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*.79)+400)/80),y=(int)Math.floor(((my-430-dy)/(zoom*.79)+320)/80);
         return x<0||y<0||x>=10||y>=8?-1:y*10+x;
     }
-    void cancel(){tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
-    void choose(int n){tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
+    void cancel(){inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void choose(int n){inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void click(int c){
-        if(c<0)return;
+        if(c<0||inspect>=0)return;
         int n=lab.at(c);
         if(tool==-1){
+            inspect=n;
             if(n>=0)message=switch(n){case 0->"Feed: 2 L solution with 6 g training dye and 5 g suspended grit.";case 1->"Filter: "+lab.grit+" g grit captured. Dissolved dye passes through.";default->"Receiver: "+(lab.ready?lab.volume()+" L ready for inspection.":"Waiting for a finished batch.");};
             return;
         }
@@ -237,6 +239,13 @@ public class App extends JPanel {
         }
         g.setStroke(new BasicStroke(1));
     }
+    void pause(){
+        if(lab.speed==0)lab.speed=previous;
+        else{previous=lab.speed;lab.speed=0;}
+    }
+    double fill(int n){
+        return n==0?1-lab.ticks/160.0:lab.ticks/160.0*lab.volume()/3;
+    }
     void machine(int x,int y,int n,double z,double fill,boolean selected){
         AffineTransform t=g.getTransform();g.translate(x,y);g.scale(z,z);
         g.setColor(new Color(22,40,45,60));g.fillRoundRect(-31,-29,70,69,14,14);
@@ -259,20 +268,33 @@ public class App extends JPanel {
         Shape clip=g.getClip();g.clip(new Ellipse2D.Double(-21,-21,42,42));
         if(n==1){
             for(int i=-24;i<=24;i+=5){box(i,-24,3,48,0xe2c99d,0);box(i+2,-24,1,48,0x987450,0);}
-            box(-22,-3,44,6,0xc6d4ce,2);
+            AffineTransform rotor=g.getTransform();
+            if(!menu)g.rotate(lab.ticks*.08);
+            box(-22,-3,44,6,0xc6d4ce,2);box(-3,-22,6,44,0xc6d4ce,2);
+            box(-5,-5,10,10,0x35464d,10);g.setTransform(rotor);
         }else{
             int height=(int)(42*fill);
             g.setPaint(new GradientPaint(0,-21,color(0x69d5fe),0,21,color(0x1466a6)));
             g.fillRect(-21,21-height,42,height);
             if(n==0)for(int i=0;i<18;i++)box((i*13%36)-18,22-height+i*7%34,2,2,0xe9ce89,2);
-            if(height>0)box(-21,21-height,42,1,0xb1efff,0);
+            if(height>0){
+                int level=21-height;
+                g.setColor(new Color(139,218,249,145));
+                g.fillOval(-21,level-2,42,4);
+                g.setColor(color(0xc9efff));g.drawArc(-21,level-3,42,5,180,180);
+            }
         }
-        if(n==2){
-            g.setColor(new Color(211,245,255,66));g.fillOval(-21,-21,42,42);
-            for(int k=-10;k<=10;k+=5)box(11,k,k%10==0?8:4,1,0xffffff,0);
-        }
+        if(n!=1)Instruments.glass(this,n);
         g.setClip(clip);g.setColor(new Color(255,255,255,125));g.drawArc(-19,-19,38,38,72,76);
         box(-12,17,24,13,0x172a31,5);txt(new String[]{"IN","F","OUT"}[n],n==2?-10:-6,27,10,0xf3f7ee);
+        for(int side:new int[]{-1,1}){
+            box(side*31-4,-6,8,12,0x45565e,2);
+            box(side*31-3,-5,6,10,0xc5cfd0,1);
+            box(side*31-3,-3,6,2,0xf8ffff,0);
+        }
+        g.setStroke(new BasicStroke(.7f,1,1,10,new float[]{1,1},0));
+        g.setColor(color(0x465960));g.drawOval(-28,-28,56,56);g.setStroke(new BasicStroke(1));
+        Instruments.lamp(g,25,-25,5,menu?Instruments.State.IDLE:Instruments.state(lab,n),0);
         g.setTransform(t);
     }
     int x(int i){return lab.pos[i]%10*80-360;}
@@ -292,7 +314,7 @@ public class App extends JPanel {
         }
         Garage.light(g);
         for(int i=0;i<2;i++)if(lab.linked[i])pipe(x(i),y(i),x(i+1),y(i+1),lab.running,i);
-        for(int i=0;i<3;i++)if(lab.pos[i]>=0)machine(x(i),y(i),i,1,i==0?1-lab.ticks/160.0:lab.ticks/160.0*lab.volume()/3,port==i);
+        for(int i=0;i<3;i++)if(lab.pos[i]>=0)machine(x(i),y(i),i,1,fill(i),port==i);
         int c=cell();
         if(c>=0&&tool>=0&&!lab.running&&!lab.ready){
             int x=c%10*80-360,y=c/10*80-280;
@@ -320,8 +342,9 @@ public class App extends JPanel {
         txt(lab.sandbox()?"No costs or payouts":"Cost $20    /    Payout $"+lab.price(),964,264,16,GOLD);
         txt("PRODUCTION LINE",964,310,14,LABEL);
         for(int i=0;i<3;i++){
+            if(lab.pos[i]>=0)Instruments.lamp(g,1152,336+i*31,7,Instruments.state(lab,i),0);
             txt(Lab.TOOLS[i],964,342+i*31,17,INK);
-            txt(lab.pos[i]<0?"Place":i>0&&!lab.linked[i-1]?"Link":"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
+            txt(lab.pos[i]<0?"Place":i>0&&!lab.linked[i-1]?"Link":lab.running?(lab.speed==0?"Paused":"Running"):"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
         }
         txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
         String status=lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
@@ -332,7 +355,7 @@ public class App extends JPanel {
             else button("Add 1 L water",964,533,270,48,true,lab::dilute);
         }else if(!lab.connected())button("Connect automatically",964,533,270,48,true,()->{lab.auto();if(lab.connected())cancel();else message="Place all three machines first.";});
         else button(lab.running?(lab.speed==0?"Resume":"Pause"):"Start filtration",964,533,270,48,true,()->{
-            if(lab.running){if(lab.speed==0)lab.speed=previous;else{previous=lab.speed;lab.speed=0;}}
+            if(lab.running){pause();}
             else if(lab.start()){tool=-1;message="The filter traps grit while dissolved dye passes through."; }
         });
         button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,270,42,auto,()->{auto=!auto;if(auto){lab.auto();if(lab.connected())cancel();}});
@@ -344,6 +367,7 @@ public class App extends JPanel {
         txt("Wheel zoom   /   Middle drag   /   Space pause",919,770,14,MUTED);
         box(24,82,750,40,0xced8da,6);box(24,82,6,40,GREEN,2);txt(message,38,108,16,INK);
         button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
+        if(inspect>=0)Instruments.panel(this);
     }
     protected void paintComponent(Graphics gr){
         super.paintComponent(gr);g=(Graphics2D)gr.create();g.translate(ox(),oy());g.scale(scale(),scale());
@@ -352,6 +376,7 @@ public class App extends JPanel {
     }
     void tick(){
         if(!menu&&lab!=null){
+            if(testFrames>0)testFrames--;
             boolean before=lab.running;
             for(int i=0;i<Lab.SPEED[lab.speed];i++)lab.step();
             if(before&&lab.ready)message=lab.target()==0?"Clear solution ready. Deliver the batch to collect payment.":"Dilute to 2 g/L. Adding water changes volume while dye mass stays constant.";

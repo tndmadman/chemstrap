@@ -39,7 +39,18 @@ public final class Check {
                     }
                 }
                 a.reset();a.mx=a.my=-1;
-                render(a,"garage");a.lab.wall=Lab.Wall.Brick;a.lab.wallColor=0x829473;Path p=dir.resolve("slot.dat");a.lab.save(p);a.lab=Lab.load(p);
+                render(a,"garage");
+                check(Instruments.state(a.lab,1)==Instruments.State.RUNNING);
+                a.cancel();a.click(34);check(a.inspect==1);render(a,"inspector");
+                a.pause();check(Instruments.state(a.lab,1)==Instruments.State.IDLE);
+                a.testFrames=100;
+                for(int i=0;i<100;i++){a.tick();check(a.lab.ticks==90);}
+                check(a.testFrames==0);
+                check(!Instruments.lit(Instruments.State.CRITICAL,15)&&Instruments.lit(Instruments.State.CRITICAL,5));
+                check(Instruments.lit(Instruments.State.FAULT,15));
+                a.lab.linked[0]=false;check(Instruments.state(a.lab,1)==Instruments.State.FAULT);
+                a.lab.linked[0]=true;a.pause();a.cancel();
+                a.lab.wall=Lab.Wall.Brick;a.lab.wallColor=0x829473;Path p=dir.resolve("slot.dat");a.lab.save(p);a.lab=Lab.load(p);
                 check(a.lab.wall==Lab.Wall.Brick&&a.lab.wallColor==0x829473);
                 check(a.lab.pipes[0]==Lab.Pipe.COPPER&&a.lab.tint[0]==-1);
                 check(a.lab.pipes[1]==Lab.Pipe.PVC&&a.lab.tint[1]==0x46c878);
@@ -67,7 +78,7 @@ public final class Check {
                 check(a.lab.complete()&&a.lab.cash==800&&a.lab.grit==15&&!a.lab.start());
                 a.lab.save(p);check(Lab.load(Path.of(p+".bak")).ticks==90);
                 a.auto=false;a.begin("Career",20);a.click(0);a.click(1);a.click(2);
-                check(!a.lab.connected());a.click(0);a.click(1);a.click(1);a.click(2);check(a.lab.connected());
+                check(!a.lab.connected());check(Instruments.state(a.lab,0)==Instruments.State.WARNING);a.click(0);a.click(1);a.click(1);a.click(2);check(a.lab.connected());
                 for(int i=0;i<4;i++){
                     check(a.lab.start());for(int j=0;j<160;j++)a.tick();
                     if(i==3)check(!a.lab.ship()&&a.lab.dilute());
@@ -76,7 +87,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves");
+                System.out.println("PASS: catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }
