@@ -45,7 +45,7 @@ final class Factory {
             case GENERAL -> "Temperature control   (save $2 per batch)";
             case INDUSTRIAL -> "Process cooling   (+25% base speed)";
             case STORAGE -> "Humidity control   (+4 storage slots before upgrades)";
-            case RESEARCH -> "Stable temperature   (+1 RP/s per filter before upgrades)";
+            case RESEARCH -> "Stable temperature   (3× base research output)";
         };}
         int cost(){
             int base=kind==Kind.GENERAL?(climate?14:16):kind==Kind.GARAGE&&climate?19:20;

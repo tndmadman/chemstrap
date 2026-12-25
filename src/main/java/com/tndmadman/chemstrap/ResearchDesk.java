@@ -107,7 +107,7 @@ final class ResearchDesk extends JPanel {
             animate(progress[i],goal);
         }
         Factory.Room room=r.site.room();Research.Station next=room.station.next();
-        station.setText(room.station.label+"   •   "+r.stationRate(room)+" RP/s here   •   "+String.format(Locale.ROOT,"%.2f",r.totalRate())+" RP/s site-wide   •   "+(r.site.active.sandbox()?"Sandbox":"$"+r.site.active.cash));
+        station.setText(ResearchBench.model(room.station)+" "+room.station.label+"   •   "+r.stationRate(room)+" RP/s here   •   "+String.format(Locale.ROOT,"%.2f",r.totalRate())+" RP/s site-wide   •   "+(r.site.active.sandbox()?"Sandbox":"$"+r.site.active.cash));
         upgrade.setEnabled(next!=null&&(r.site.active.sandbox()||r.site.active.cash>=next.cost));
         upgrade.setText(next==null?"Maximum quality":"Install "+next.label+"  +"+(next.efficiency*r.rate(room)-r.stationRate(room))+" RP/s"+(r.site.active.sandbox()?"":"   $"+next.cost));
         event.setText("Breakthroughs: "+r.breakthroughs+"   •   20% chance of +10 RP every 30 active simulation seconds.   "+r.notice);

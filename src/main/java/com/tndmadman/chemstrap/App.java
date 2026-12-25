@@ -441,6 +441,7 @@ public class App extends JPanel {
         if(room.number>1)passage(-room.radius(),-w);
         for(var next:factory.rooms)if(next.floor==room.floor&&next.number==room.number+1)passage(w,room.radius());
         if(room.kind!=Factory.Kind.GARAGE)roomFittings(room,w,h);
+        ResearchBench.draw(g,room,factory.research.activeTicks);
         if(room.kind!=Factory.Kind.GARAGE||focused){
             g.setStroke(new BasicStroke(focused?16:10));g.setColor(color(room.color()));g.drawRect(-w,-h,2*w,2*h);g.setStroke(new BasicStroke(1));
         }

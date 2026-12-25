@@ -75,6 +75,28 @@ public final class Check {
         check(b.snapshot().equals(before));
     }
     static void projects(Path dir)throws Exception{
+        var sample=new BufferedImage(840,465,BufferedImage.TYPE_INT_RGB);
+        var graphics=sample.createGraphics();
+        graphics.setColor(java.awt.Color.WHITE);graphics.fillRect(0,0,840,465);
+        for(var kind:Factory.Kind.values()){
+            Factory trial=new Factory(new Lab("Career",2000));
+            if(kind!=Factory.Kind.GARAGE)check(trial.buy(false,kind,8,32));
+            var room=trial.room();
+            for(int base:new int[]{1,2,4}){
+                check(trial.research.upgrade());
+                check(trial.research.stationRate(room)==base*(kind==Factory.Kind.RESEARCH?2:1));
+                room.climate=true;
+                check(trial.research.stationRate(room)==base*(kind==Factory.Kind.RESEARCH?3:1));
+                room.climate=false;
+                if(kind==Factory.Kind.GARAGE){
+                    var tile=(java.awt.Graphics2D)graphics.create();
+                    tile.translate(10+(room.station.ordinal()-1)*280,6);
+                    ResearchBench.paint(tile,room.station,23);tile.dispose();
+                }
+            }
+        }
+        graphics.dispose();
+        ImageIO.write(sample,"png",Path.of("build/instruments.png").toFile());
         Factory f=new Factory(new Lab("Career",1000));Research r=f.research;
         var meter=Research.Tech.METER;var flow=Research.Tech.FLOW;var rack=Research.Tech.RACK;
         var analysis=Research.Tech.ANALYSIS;
