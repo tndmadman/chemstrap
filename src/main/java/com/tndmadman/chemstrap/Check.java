@@ -12,10 +12,39 @@ public final class Check {
         Files.createDirectories(Path.of("build"));
         ImageIO.write(image,"png",Path.of("build",name+".png").toFile());
     }
+    static void layout(java.awt.Container parent){
+        parent.doLayout();
+        for(var c:parent.getComponents())if(c instanceof java.awt.Container child)layout(child);
+    }
+    static void reference(App a)throws Exception{
+        Reference ref=new Reference(a.book);
+        check(ref.indices.size()==118&&Reference.WEIGHT.length==118);
+        var occupied=new HashSet<Integer>();
+        for(int z=1;z<=118;z++){
+            check(occupied.add(Reference.row(z)*19+Reference.column(z)));
+            ref.tiles[z-1].doClick(0);check(ref.selected==z-1);
+        }
+        ref.query.setText("Au");check(ref.selected==78);
+        ref.query.setText("118");check(ref.selected==117);
+        ref.query.setText("");ref.filter.setSelectedIndex(8);check(ref.indices.size()==7);
+        ref.filter.setSelectedIndex(0);ref.select(7);
+        ref.setSize(1170,650);layout(ref);
+        var out=new BufferedImage(1170,650,BufferedImage.TYPE_INT_RGB);
+        var g=out.createGraphics();ref.printAll(g);g.dispose();
+        ImageIO.write(out,"png",Path.of("build/reference.png").toFile());
+        ref.left.setSelectedIndex(1);ref.query.setText("h2o");check(ref.selected==118);
+        ref.query.setText("no such entry");check(ref.indices.isEmpty());
+        for(String kind:new String[]{"Sample","Model","Phases","Hazards"}){
+            var panel=new MaterialView(kind.equals("Hazards")?"Oxygen":"Water",kind);
+            panel.setSize(300,415);var image=new BufferedImage(300,415,BufferedImage.TYPE_INT_RGB);
+            var ink=image.createGraphics();panel.paint(ink);ink.dispose();
+            ImageIO.write(image,"png",Path.of("build/"+kind+".png").toFile());
+        }
+    }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             try{
-                App a=new App();a.setSize(1280,800);render(a,"menu");
+                App a=new App();a.setSize(1280,800);render(a,"menu");reference(a);
                 var symbols=new HashSet<String>();
                 for(var row:a.book.rows)if(row[2].equals("Element"))symbols.add(row[1]);
                 check(symbols.size()==118);
@@ -87,7 +116,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

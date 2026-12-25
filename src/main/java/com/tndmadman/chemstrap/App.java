@@ -125,18 +125,7 @@ public class App extends JPanel {
         JCheckBox a=new JCheckBox("Show floor grid",grid),b=new JCheckBox("Automatically connect machines on placement",auto);
         if(JOptionPane.showConfirmDialog(this,new Object[]{a,b,"Wheel: zoom    Middle drag: pan    Space: pause","1–3: place    Right click: cancel    F5 / F9: quick save / load"},"Settings",2)==0){grid=a.isSelected();auto=b.isSelected();}
     }
-    void catalog(){
-        DefaultTableModel m=new DefaultTableModel(new String[]{"Material","Symbol / formula","Category","Reference"},0){
-            public boolean isCellEditable(int r,int c){return false;}
-        };
-        book.rows.forEach(m::addRow);
-        JTable t=new JTable(m); t.setRowHeight(26);t.getColumnModel().getColumn(3).setPreferredWidth(240);
-        TableRowSorter<DefaultTableModel> sort=new TableRowSorter<>(m);t.setRowSorter(sort);
-        JTextField field=new JTextField();
-        field.addCaretListener(e->sort.setRowFilter(RowFilter.regexFilter("(?iu)"+java.util.regex.Pattern.quote(field.getText()))));
-        JScrollPane list=new JScrollPane(t);list.setPreferredSize(new Dimension(740,390));
-        JOptionPane.showMessageDialog(this,new Object[]{"Search by name, formula, category or atomic number",field,list},"Encyclopedia  /  "+m.getRowCount()+" entries",-1);
-    }
+    void catalog(){Reference.open(this);}
     static Color color(int n){return new Color(n);}
     void box(int x,int y,int w,int h,int c,int round){g.setColor(color(c));g.fillRoundRect(x,y,w,h,round,round);}
     void txt(String s,int x,int y,int size,int c){
