@@ -25,7 +25,9 @@ final class Lab {
     int wallColor=0xeceff1;
     final String mode;
     int cash, sold, grit, ticks, speed=1, extra;
-    boolean running, ready;
+    boolean running, ready, assigned;
+    int fraction;
+    int batchCost(){return build.room==null?20:build.room.cost();}
     Lab(String mode,int cash){this.mode=mode;this.cash=cash;}
     boolean sandbox(){return mode.equals("Sandbox");}
     boolean complete(){return mode.equals("Campaign") && sold>=3;}
@@ -36,15 +38,15 @@ final class Lab {
     void auto(){for(int i=0;i<2;i++) linked[i]=pos[i]>=0 && pos[i+1]>=0;}
     int at(int cell){return build.at(cell);}
     boolean place(int tool,int cell){
-        if(running||ready||cell<0||cell>=Construction.CELLS||at(cell)>=0)return false;
+        if(assigned||running||ready||cell<0||cell>=Construction.CELLS||at(cell)>=0)return false;
         pos[tool]=cell;
         if(tool!=2)linked[0]=false;
         if(tool!=0)linked[1]=false;
         return true;
     }
     boolean start(){
-        if(!connected()||ready||running||complete()||(!sandbox()&&cash<20))return false;
-        if(!sandbox())cash-=20;
+        if(assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
+        if(!sandbox())cash-=batchCost();
         ticks=0;extra=0;running=true;return true;
     }
     void step(){

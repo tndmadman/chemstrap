@@ -68,6 +68,7 @@ public class App extends JPanel {
         for(int k=0;k<shortcuts.length;k++){int action=k+4;bind(shortcuts[k],()->editTool(action));}
         bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
+        bind("R",()->{if(!menu)ResearchPanel.open(this);});
         bind("L",()->{if(!menu)factory.manage(this);});
         bind("F5",()->{if(!menu)save();});bind("F9",()->load(slot));
         for(int k=0;k<3;k++){int n=k;bind(""+(k+1),()->{if(!menu)choose(n);});}
@@ -156,6 +157,7 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        if(lab.assigned&&tool!=-1){message="Release the research filter to edit this line.";return;}
         int n=lab.at(c);
         if(n<0&&tool==-1)for(Lab other:factory.room().lines)if(other!=lab&&other.at(c)>=0){
             factory.focus(other);showLine(factory);return;
@@ -439,8 +441,8 @@ public class App extends JPanel {
         if(room.number>1)passage(-room.radius(),-w);
         for(var next:factory.rooms)if(next.floor==room.floor&&next.number==room.number+1)passage(w,room.radius());
         if(room.kind!=Factory.Kind.GARAGE)roomFittings(room,w,h);
-        if(focused){
-            g.setStroke(new BasicStroke(5));g.setColor(color(LABEL));g.drawRect(-w,-h,2*w,2*h);g.setStroke(new BasicStroke(1));
+        if(room.kind!=Factory.Kind.GARAGE||focused){
+            g.setStroke(new BasicStroke(focused?16:10));g.setColor(color(room.color()));g.drawRect(-w,-h,2*w,2*h);g.setStroke(new BasicStroke(1));
         }
         Lab current=lab;
         try{
@@ -554,18 +556,20 @@ public class App extends JPanel {
         txt("Clear blue solution   /   "+(lab.target()==0?"3":"2")+" g/L",964,182,16,INK);
         txt(lab.complete()?"3 of 3 delivered":(lab.sold%3)+" of 3 delivered",964,213,16,MUTED);
         for(int i=0;i<3;i++)box(964+92*i,228,85,6,i<lab.sold%3||lab.complete()?GREEN:0xb2bfc2,4);
-        txt(lab.sandbox()?"No costs or payouts":"Cost $20    /    Payout $"+lab.price(),964,264,16,GOLD);
-        txt(room.kind+"   "+room.width+" × "+room.height,964,302,13,LABEL);
+        txt(lab.sandbox()?"No costs or payouts":"Cost $"+lab.batchCost()+"    /    Payout $"+lab.price(),964,264,16,GOLD);
+        box(964,289,8,16,room.color(),2);
+        txt(room.kind+"   "+room.width+" × "+room.height,980,302,13,LABEL);
         txt("Line "+(room.lines.indexOf(lab)+1)+"    /    "+factory.ready()+" ready across site",964,320,13,MUTED);
         for(int i=0;i<3;i++){
             if(lab.pos[i]>=0)Instruments.lamp(g,1152,336+i*31,7,Instruments.state(lab,i),0);
             txt(Lab.TOOLS[i],964,342+i*31,17,INK);
-            txt(lab.pos[i]<0?"Place":i>0&&!lab.linked[i-1]?"Link":lab.running?(lab.speed==0?"Paused":"Running"):"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
+            txt(lab.pos[i]<0?"Place":lab.assigned&&i==1?"Study":i>0&&!lab.linked[i-1]?"Link":lab.running?(lab.speed==0?"Paused":"Running"):"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
         }
         txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
-        String status=lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
+        String status=lab.assigned?"Research in progress":lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
         txt(status,964,483,19,INK);box(964,499,270,7,0xb2bfc2,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
-        if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
+        if(lab.assigned)button("Release research filter",964,533,270,48,true,()->factory.research.assign(lab));
+        else if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
         else if(lab.ready){
             if(lab.extra==lab.target())button("Deliver batch",964,533,270,48,true,()->{lab.ship();message=lab.complete()?"Campaign complete. Three batches delivered.":"Delivered! Total shipments: "+lab.sold;});
             else button("Add 1 L water",964,533,270,48,true,lab::dilute);
@@ -573,10 +577,12 @@ public class App extends JPanel {
         else button(lab.running?(lab.speed==0?"Resume":"Pause"):"Start filtration",964,533,270,48,true,()->{
             if(lab.running){pause();}
             else if(lab.start()){cancel();message="The filter traps grit while dissolved dye passes through."; }
+            else message="Insufficient funds for a batch.";
         });
         button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,270,42,auto,()->{auto=!auto;if(auto&&!lab.build.locked())connect();});
-        button("Reset view",964,656,130,43,false,this::reset);
-        button("Settings",1104,656,130,43,false,this::settings);
+        button("Research",960,656,104,43,lab.assigned,()->ResearchPanel.open(this));
+        button("Reset",1070,656,76,43,false,this::reset);
+        button("Settings",1153,656,86,43,false,this::settings);
         for(int i=0;i<4;i++){int n=i;button(i==3?"Link ports":(i+1)+"  "+Lab.TOOLS[i],24+i*154,742,146,43,tool==i,()->choose(n));}
         button("Inspect",642,742,108,43,tool==-1,this::cancel);
         button("Pipes / levels",761,742,144,43,false,this::pipeSettings);

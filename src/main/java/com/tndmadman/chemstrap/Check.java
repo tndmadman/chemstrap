@@ -74,6 +74,45 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void specialization(App a,Path dir)throws Exception{
+        a.begin("Career",1500);
+        Factory f=a.factory;Research r=f.research;
+        check(f.buy(false,Factory.Kind.RESEARCH,12,12));a.showLine(f);
+        a.click(460);a.click(464);a.click(467);
+        check(r.assign(a.lab)&&!a.lab.start());
+        check(r.climate(true));a.pause();a.tick();check(r.points()==0);a.pause();
+        for(int i=0;i<60;i++)a.tick();
+        check(r.points()==9);
+        int balance=a.lab.cash;
+        check(!r.unlock(Research.Tech.FLOW,0)&&!r.unlock(Research.Tech.METER,0));
+        check(a.lab.cash==balance&&r.points()==9);
+        check(r.unlock(Research.Tech.METER,1)&&!r.unlock(Research.Tech.METER,1));
+        check(a.lab.cash==balance-40&&r.points()==1);
+        check(f.buy(true,Factory.Kind.INDUSTRIAL,12,12));a.showLine(f);
+        a.click(460);a.click(464);a.click(467);
+        check(a.lab.batchCost()==18&&a.lab.start()&&!r.assign(a.lab));
+        a.tick();check(a.lab.fraction==50&&a.lab.ticks==1);
+        Path p=dir.resolve("research.dat");f.save(p);
+        f=Factory.load(p);Files.delete(p);a.showLine(f);r=f.research;
+        check(f.rooms.get(1).climate&&f.rooms.get(1).lines.get(0).assigned);
+        check(r.progress==23&&a.lab.fraction==50&&r.known.contains(Research.Tech.METER));
+        for(int i=0;i<106;i++)a.tick();
+        check(a.lab.ready&&r.store()&&!r.store());
+        check(f.buy(false,Factory.Kind.STORAGE,8,8));a.showLine(f);
+        check(r.capacity()==11);r.climate(true);check(r.capacity()==15);
+        a.click(460);a.click(464);a.click(467);
+        check(r.retrieve()&&!r.retrieve()&&a.lab.ship());
+        check(f.buy(false,Factory.Kind.GENERAL,8,8));a.showLine(f);
+        check(a.lab.batchCost()==14);r.climate(true);check(a.lab.batchCost()==12);
+        for(int i=0;i<250;i++)a.tick();
+        check(r.unlock(Research.Tech.FLOW,0)&&!r.unlock(Research.Tech.ANALYSIS,1));
+        ResearchPanel panel=new ResearchPanel(f);panel.setSize(750,565);layout(panel);
+        var image=new BufferedImage(750,565,BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();panel.printAll(g);g.dispose();
+        ImageIO.write(image,"png",Path.of("build/research.png").toFile());
+        check(r.unlock(Research.Tech.RACK,2)&&r.unlock(Research.Tech.ANALYSIS,1));
+        check(r.capacity()==32&&r.rate(f.rooms.get(1))==6);
+    }
     static void parallel(App a,Path dir)throws Exception{
         a.begin("Career",1000);
         Factory f=a.factory;
@@ -148,7 +187,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -212,7 +251,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

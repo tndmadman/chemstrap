@@ -13,6 +13,7 @@ final class Factory {
         Kind(String name){this.name=name;}
         public String toString(){return name;}
     }
+    final Research research=new Research(this);
     static final int TILE_COST=1;
     static boolean dimension(int n){return n>=8&&n<=32&&n%4==0;}
     static int quote(int width,int height){
@@ -22,6 +23,42 @@ final class Factory {
     static final class Room {
         final int floor,number,width,height;
         final Kind kind;
+        Factory site;
+        boolean climate;
+        int color(){return switch(kind){
+            case GARAGE -> App.LABEL;
+            case GENERAL -> 0x2878dd;
+            case INDUSTRIAL -> 0xf47b20;
+            case STORAGE -> 0xffce21;
+            case RESEARCH -> 0x8c47cb;
+        };}
+        String equipment(){return switch(kind){
+            case GARAGE -> "Utility bench";
+            case GENERAL -> "Precision dispenser";
+            case INDUSTRIAL -> "Booster pump";
+            case STORAGE -> "High-density racks";
+            case RESEARCH -> "Analysis station";
+        };}
+        String setting(){return switch(kind){
+            case GARAGE -> "Economy lighting   (save $1 per batch)";
+            case GENERAL -> "Temperature control   (save $2 per batch)";
+            case INDUSTRIAL -> "Process cooling   (+25% base speed)";
+            case STORAGE -> "Humidity control   (+4 storage slots before upgrades)";
+            case RESEARCH -> "Stable temperature   (+1 RP/s per filter before upgrades)";
+        };}
+        int cost(){
+            int base=kind==Kind.GENERAL?(climate?14:16):kind==Kind.GARAGE&&climate?19:20;
+            if(site!=null){
+                if(site.research.known.contains(Research.Tech.METER))base-=2;
+                if(site.research.known.contains(Research.Tech.ANALYSIS))base-=2;
+            }
+            return base;
+        }
+        int speedPercent(){
+            int bonus=kind==Kind.INDUSTRIAL?(climate?75:50):0;
+            if(site!=null&&site.research.known.contains(Research.Tech.FLOW))bonus+=25;
+            return 100+bonus;
+        }
         int center;
         boolean contains(int c){
             int x=c%Construction.SIDE,y=c/Construction.SIDE;
@@ -74,12 +111,12 @@ final class Factory {
     Lab active;
     Factory(){}
     Factory(Lab l){
-        Room r=new Room(1,1);rooms.add(r);r.add(l);active=l;r.plan(true);
+        Room r=new Room(1,1);append(r);r.add(l);active=l;r.plan(true);
     }
     Room room(){return active.build.room;}
     void append(Room next){
         for(Room r:rooms)if(r.floor==next.floor)next.center=r.center+r.radius()+next.radius();
-        rooms.add(next);
+        next.site=this;rooms.add(next);
     }
     void sync(){
         for(Room r:rooms)for(Lab l:r.lines){
@@ -114,13 +151,19 @@ final class Factory {
     void tick(){
         int steps=Lab.SPEED[active.speed];
         if(steps==0)return;
-        for(Room r:rooms)for(Lab l:r.lines)if(l.running)
-            for(int i=0;i<steps&&l.running;i++)l.step();
+        for(Room r:rooms)for(Lab l:r.lines){
+            if(l.assigned)research.progress+=(long)steps*research.rate(r);
+            if(l.running){
+                l.fraction+=steps*r.speedPercent();
+                while(l.fraction>=100&&l.running){l.fraction-=100;l.step();}
+                if(!l.running)l.fraction=0;
+            }
+        }
     }
     String label(Lab l){
         Room r=l.build.room;
         return r+"   /   Line "+(r.lines.indexOf(l)+1)+"    •    "+
-            (l.complete()?"Completed":l.ready?"Ready to deliver":l.running?(active.speed==0?"Paused":"Running"):
+            (l.assigned?"Research":l.complete()?"Completed":l.ready?"Ready to deliver":l.running?(active.speed==0?"Paused":"Running"):
              l.connected()?"Idle":"Building");
     }
     void manage(App app){
@@ -166,12 +209,12 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-2");out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-3");research.write(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
-                    out.writeInt(r.lines.size());
-                    for(Lab l:r.lines){out.writeBoolean(l==active);l.write(out);}
+                    out.writeBoolean(r.climate);out.writeInt(r.lines.size());
+                    for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);}
                 }
             }
             Lab.backup(p,tmp);
@@ -180,9 +223,11 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean modern=header.equals("ChemStrap-Factory-2");
+            boolean specialized=header.equals("ChemStrap-Factory-3");
+            boolean modern=specialized||header.equals("ChemStrap-Factory-2");
             if(!modern&&!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
             Factory f=new Factory();
+            if(specialized)f.research.read(in);
             int count=in.readInt();
             for(int i=0;i<count;i++){
                 int floor=in.readInt(),number=in.readInt();
@@ -194,16 +239,21 @@ final class Factory {
                     if(!dimension(w)||!dimension(h))throw new IOException("Invalid room dimensions");
                     r=new Room(floor,number,kind,w,h);
                 }else r=new Room(floor,number);
-                f.append(r);
+                f.append(r);if(specialized)r.climate=in.readBoolean();
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");
                 for(int k=0;k<lines;k++){
                     boolean selected=in.readBoolean();
+                    boolean assigned=specialized&&in.readBoolean();
+                    int fraction=specialized?in.readInt():0;
                     Lab l=Lab.read(in,in.readUTF());r.add(l);
+                    if(fraction<0||fraction>=100||assigned&&(l.running||l.ready||l.pos[1]<0))throw new IOException("Invalid line state");
+                    l.assigned=assigned;l.fraction=fraction;
                     if(selected)f.active=l;
                 }
                 if(!r.plan(true))throw new IOException("Overlapping equipment or blocked routes");
             }
+            if(f.research.stored>f.research.capacity())throw new IOException("Storage overflow");
             if(f.active==null)throw new IOException("Missing active line");
             return f;
         }

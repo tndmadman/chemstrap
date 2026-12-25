@@ -29,7 +29,7 @@ final class Construction {
     final TreeSet<Integer> selected=new TreeSet<>();
     List<Unit> clipboard=List.of();
     Construction(Lab l){lab=l;}
-    boolean locked(){return lab.ready||lab.running;}
+    boolean locked(){return lab.assigned||lab.ready||lab.running;}
     int size(){return 3+copies.size();}
     Unit unit(int i){return i<3?new Unit(i,lab.pos[i],heights[i]):copies.get(i-3);}
     int at(int cell){
