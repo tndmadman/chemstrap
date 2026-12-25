@@ -46,7 +46,7 @@ final class Lab {
         return true;
     }
     boolean start(){
-        if(automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
+        if((build.room!=null&&!build.room.power.available())||automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;
         if(!sandbox())cash-=batchCost();
         automation.water+=2;ticks=0;extra=0;running=true;return true;
     }

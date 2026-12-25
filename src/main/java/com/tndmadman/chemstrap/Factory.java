@@ -24,6 +24,7 @@ final class Factory {
         final int floor,number,width,height;
         final Kind kind;
         Factory site;
+        final Power power=new Power();
         boolean climate;
         Research.Station station=Research.Station.NONE;
         int color(){return switch(kind){
@@ -75,6 +76,10 @@ final class Factory {
         // Plan all links together. Only publish new routes if every line fits.
         boolean plan(boolean publish){
             boolean[] occupied=new boolean[Construction.CELLS];
+            for(int c:power.cells.values()){
+                if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
+                occupied[c]=true;
+            }
             boolean[][] taken=new boolean[3][Construction.CELLS];
             ArrayList<int[][]> results=new ArrayList<>();
             for(Lab l:lines){
@@ -113,6 +118,8 @@ final class Factory {
         public String toString(){return "F"+floor+" • R"+number+"   "+kind+"   "+width+"×"+height;}
     }
     final ArrayList<Room> rooms=new ArrayList<>();
+    Power.Region region=Power.Region.VALLEY;
+    double unbilled;
     Lab active;
     Factory(){}
     Factory(Lab l){
@@ -157,15 +164,20 @@ final class Factory {
         int steps=Lab.SPEED[active.speed];
         if(steps==0)return;
         boolean generating=false;
-        for(Room r:rooms)if(r.station!=Research.Station.NONE){
-            research.progress+=(long)steps*research.stationRate(r);generating=true;
-        }
-        for(Room r:rooms)for(Lab l:r.lines){
-            if(l.automation.hardware.stopped)continue;
-            if(l.automation.enabled){
+        for(Room r:rooms){
+            if(r.power.available())for(Lab l:r.lines){
+                if(l.automation.hardware.stopped||!l.automation.enabled)continue;
                 if(!l.assigned&&!l.complete())l.automation.program.run(l,steps);
                 l.automation.scan(l);
             }
+            r.power.tick(r,steps);
+            if(r.power.online&&r.station!=Research.Station.NONE){
+                research.progress+=(long)steps*research.stationRate(r);generating=true;
+            }
+        }
+        for(Room r:rooms)if(r.power.online)for(Lab l:r.lines){
+            if(l.automation.hardware.stopped)continue;
+            l.automation.wattTicks+=(long)steps*Power.load(l);
             if(l.assigned){
                 generating=true;
                 research.progress+=(long)steps*research.rate(r);
@@ -174,7 +186,6 @@ final class Factory {
                 research.remainder%=20;
             }
             if(l.running){
-                l.automation.meter(steps);
                 l.fraction+=steps*l.automation.rate(l);
                 while(l.fraction>=100&&l.running){l.fraction-=100;l.step();}
                 if(!l.running)l.fraction=0;
@@ -185,7 +196,7 @@ final class Factory {
     String label(Lab l){
         Room r=l.build.room;
         return r+"   /   Line "+(r.lines.indexOf(l)+1)+"    •    "+
-            (l.automation.hardware.stopped?"STOPPED":l.assigned?"Research":l.complete()?"Completed":l.ready?"Ready to deliver":l.running?(active.speed==0?"Paused":"Running"):
+            (!r.power.online?r.power.status():l.automation.hardware.stopped?"STOPPED":l.assigned?"Research":l.complete()?"Completed":l.ready?"Ready to deliver":l.running?(active.speed==0?"Paused":"Running"):
              l.connected()?"Idle":"Building");
     }
     void manage(App app){
@@ -231,11 +242,11 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-9");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-10");out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
-                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());out.writeInt(r.lines.size());
+                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);out.writeInt(r.lines.size());
                     for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);}
                 }
             }
@@ -245,7 +256,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean physical=header.equals("ChemStrap-Factory-9");
+            boolean electricity=header.equals("ChemStrap-Factory-10");
+            boolean physical=electricity||header.equals("ChemStrap-Factory-9");
             boolean metered=physical||header.equals("ChemStrap-Factory-8");
             boolean controlled=metered||header.equals("ChemStrap-Factory-7");
             boolean logged=controlled||header.equals("ChemStrap-Factory-6");
@@ -255,6 +267,12 @@ final class Factory {
             boolean modern=specialized||header.equals("ChemStrap-Factory-2");
             if(!modern&&!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
             Factory f=new Factory();
+            if(electricity){
+                try{f.region=Power.Region.valueOf(in.readUTF());}
+                catch(IllegalArgumentException e){throw new IOException("Invalid power region",e);}
+                f.unbilled=in.readDouble();
+                if(!Double.isFinite(f.unbilled)||f.unbilled<0||f.unbilled>=1)throw new IOException("Invalid power bill");
+            }
             if(extended)f.research.remainder=in.readLong();
             if(specialized)f.research.read(in);
             if(queued)f.research.readQueue(in);
@@ -273,6 +291,7 @@ final class Factory {
                 f.append(r);if(specialized)r.climate=in.readBoolean();
                 if(queued)try{r.station=Research.Station.valueOf(in.readUTF());}
                 catch(IllegalArgumentException ex){throw new IOException("Unknown research equipment",ex);}
+                if(electricity)r.power.read(in);
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");
                 for(int k=0;k<lines;k++){

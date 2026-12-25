@@ -6,7 +6,7 @@ import java.util.*;
 final class Automation {
     final PlcProgram program=new PlcProgram();
     final Hardware hardware=new Hardware();
-    int rate(Lab l){return hardware.stopped?0:l.build.room.speedPercent()*(enabled?program.speed:100)/100;}
+    int rate(Lab l){return hardware.stopped||!l.build.room.power.online?0:l.build.room.speedPercent()*(enabled?program.speed:100)/100;}
     enum Sensor {
         IDLE("Idle (1=yes)"), VOLUME("Receiver (L)"), DYE("Dye (g/L)"), TARGET("Order (g/L)"),
         MATCH("Order matched (1=yes)"), CASH("Site cash ($)"), GRIT("Grit (g)"), SALES("Delivered"), SPACE("Free slots"),
@@ -81,9 +81,7 @@ final class Automation {
     long wattTicks;
     int water;
     String alarm="";
-    void meter(int steps){
-        wattTicks+=steps*900L;
-    }
+
     String status="Off",lastIssue="";
     void scan(Lab l){
         String next="";

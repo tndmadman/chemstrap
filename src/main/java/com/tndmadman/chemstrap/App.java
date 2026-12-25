@@ -69,6 +69,7 @@ public class App extends JPanel {
         bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
         bind("R",()->{if(!menu)ResearchPanel.open(this);});
+        bind("E",()->{if(!menu)PowerPanel.open(this);});
         bind("P",()->{if(!menu)ResearchPanel.open(this,true);});
         bind("L",()->{if(!menu)factory.manage(this);});
         bind("F5",()->{if(!menu)save();});bind("F9",()->load(slot));
@@ -123,8 +124,9 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*SCALE)+HALF)/80),y=(int)Math.floor(((my-430-dy)/(zoom*SCALE)+HALF)/80);
         return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
+    Power.Part electrical;
     Hardware.Unit installing;
-    void cancel(){installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void cancel(){electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
@@ -159,6 +161,16 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        var panel=factory.room().power;
+        if(tool==14&&electrical!=null){
+            if(panel.place(factory.room(),electrical,c)){cancel();message="Electrical device installed.";}
+            else message="Select a free tile inside this room.";
+            return;
+        }
+        if(panel.cells.containsValue(c)){
+            if(tool==-1)PowerPanel.open(this);
+            return;
+        }
         if(tool==12&&installing!=null){
             if(lab.automation.hardware.place(lab,c,installing)){cancel();message="Control device installed.";}
             else message="Choose a free tile inside this room.";
@@ -465,6 +477,7 @@ public class App extends JPanel {
         if(room.kind!=Factory.Kind.GARAGE||focused){
             g.setStroke(new BasicStroke(focused?16:10));g.setColor(color(room.color()));g.drawRect(-w,-h,2*w,2*h);g.setStroke(new BasicStroke(1));
         }
+        room.power.draw(this,room);
         Lab current=lab;
         try{
             for(Lab other:room.lines)if(other!=current){
@@ -590,7 +603,8 @@ public class App extends JPanel {
         txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
         String status=lab.assigned?"Research in progress":lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
         txt(status,964,483,19,INK);box(964,499,270,7,0xb2bfc2,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
-        if(lab.automation.hardware.stopped)button("STOPPED   /   Reset",964,533,270,48,false,()->lab.automation.hardware.stopped=false);
+        if(!room.power.online)button(room.power.status()+"   /   E",964,533,270,48,false,()->PowerPanel.open(this));
+        else if(lab.automation.hardware.stopped)button("STOPPED   /   Reset",964,533,270,48,false,()->lab.automation.hardware.stopped=false);
         else if(lab.assigned)button("Release research filter",964,533,270,48,true,()->factory.research.assign(lab));
         else if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
         else if(lab.ready){
@@ -614,15 +628,16 @@ public class App extends JPanel {
         button("Move",1010,742,76,43,tool==5,()->editTool(5));
         button("Undo",1094,742,76,43,false,()->editTool(8));
         button("Redo",1178,742,78,43,false,()->editTool(9));
-        box(132,82,642,40,0xced8da,6);box(132,82,6,40,GREEN,2);
+        box(132,82,539,40,0xced8da,6);box(132,82,6,40,GREEN,2);
         int font=16;
-        while(font>11&&g.getFontMetrics(new Font("SansSerif",Font.PLAIN,font)).stringWidth(message)>616)font--;
+        while(font>11&&g.getFontMetrics(new Font("SansSerif",Font.PLAIN,font)).stringWidth(message)>510)font--;
         if(factory.research.alertFrames>0){
-            box(132,82,642,40,Research.ALERT_GOLD,6);
+            box(132,82,539,40,Research.ALERT_GOLD,6);
             txt(factory.research.alertText()+"    /    R → Incident log",146,108,17,INK);
         }else txt(message,146,108,font,INK);
         button("▼",24,82,46,40,false,()->floorStep(-1));
         button("▲",78,82,46,40,false,()->floorStep(1));
+        button("Power [E]",678,82,100,40,!room.power.online,()->PowerPanel.open(this));
         button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
         if(inspect>=0)Instruments.panel(this);
     }

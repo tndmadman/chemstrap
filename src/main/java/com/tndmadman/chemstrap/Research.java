@@ -140,6 +140,7 @@ final class Research {
     double totalRate(){
         double result=0;
         for(var room:site.rooms){
+            if(!room.power.online)continue;
             result+=stationRate(room);
             for(var l:room.lines)if(l.assigned&&!l.automation.hardware.stopped)result+=rate(room)+bonuses[3]/20.;
         }

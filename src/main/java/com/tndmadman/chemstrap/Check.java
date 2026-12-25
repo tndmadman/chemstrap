@@ -74,6 +74,46 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void power(Path dir)throws Exception{
+        App app=new App();app.setSize(1280,800);app.begin("Career",500);
+        app.click(493);app.click(497);app.click(500);
+        Factory f=app.factory;Factory.Room room=f.room();Power p=room.power;
+        int n=0;
+        for(Power.Part part:Power.Part.values()){
+            check(!p.place(room,part,493));
+            check(p.place(room,part,427+2*n++));
+        }
+        check(!p.place(room,Power.Part.PANEL,429)&&p.cells.get(Power.Part.PANEL)==427);
+        p.supply=Power.Supply.DC;check(p.volts()==48&&p.amps(480)==10&&p.resistance(480)==4.8);
+        p.supply=Power.Supply.THREE;
+        check(p.volts()==800&&Math.abs(p.amps(900)-900/(800*.92*Math.sqrt(3)))<.00001);
+        p.supply=Power.Supply.SINGLE;p.breaker=2;check(app.lab.start());f.tick();
+        check(p.tripped&&!p.online&&app.lab.ticks==0);
+        p.tripped=false;p.breaker=15;p.fuse=2;f.tick();
+        check(p.blown&&!p.online&&app.lab.ticks==0);
+        p.blown=false;p.fuse=20;for(int i=0;i<60;i++)f.tick();
+        check(p.gridWatts>1400&&p.charge>0&&app.lab.ticks==60);
+        double amount=p.charge,energy=p.gridWh;
+        app.lab.speed=0;f.tick();check(p.charge==amount);app.lab.speed=1;
+        app.zoom=3;app.cancel();render(app,"circuit");
+        var panel=new PowerPanel(room);panel.setSize(990,610);layout(panel);
+        var img=new BufferedImage(990,610,BufferedImage.TYPE_INT_RGB);
+        var g=img.createGraphics();panel.printAll(g);g.dispose();
+        ImageIO.write(img,"png",Path.of("build/power.png").toFile());
+        p.grid=false;f.tick();check(p.charge<amount&&p.gridWh==energy&&app.lab.ticks==61);
+        f.region=Power.Region.COAST;
+        Path path=dir.resolve("power.dat");f.save(path);Factory restored=Factory.load(path);Files.delete(path);
+        Power saved=restored.room().power;
+        check(!saved.grid&&saved.charge==p.charge&&saved.cells.equals(p.cells)&&restored.region==f.region&&restored.unbilled==f.unbilled);
+        for(int i=0;i<60;i++)restored.tick();
+        check(!saved.online&&restored.active.ticks<100);
+        saved.grid=true;restored.tick();check(saved.online);
+        double oldCost=saved.cost,oldWh=saved.gridWh;double before=restored.unbilled;int cash=restored.active.cash;
+        saved.tick(restored.room(),720000);
+        check(Math.abs(saved.cost-oldCost-(saved.gridWh-oldWh)*.24/1000)<1e-8);
+        check(restored.active.cash==cash-(int)(before+saved.gridWatts*10/1000*.24));
+        check(Power.WIRES.length==6);
+    }
     static void controls(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",500);
         app.click(493);app.click(497);app.click(500);
@@ -128,7 +168,7 @@ public final class Check {
     static void automation(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",20);
         Path legacy=dir.resolve("version6.dat");
-        for(int version:new int[]{6,7,8}){
+        for(int version:new int[]{6,7,8,9}){
             try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
                 var r=app.factory.research;
                 out.writeUTF("ChemStrap-Factory-"+version);out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
@@ -136,7 +176,7 @@ public final class Check {
                 out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");out.writeInt(1);
                 out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
                 if(version>=7){
-                    Automation previous=new Automation();previous.enabled=true;previous.write(out);if(version==8)previous.writeExtras(out);
+                    Automation previous=new Automation();previous.enabled=true;previous.write(out);if(version>=8)previous.writeExtras(out);if(version>=9)previous.writeControls(out);
                 }
             }
             Factory old=Factory.load(legacy);Files.delete(legacy);
@@ -432,7 +472,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                power(dir);controls(dir);automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -496,7 +536,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: power, PLC, hardware, automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }
