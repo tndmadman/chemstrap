@@ -65,7 +65,7 @@ final class Water {
     int speed(Power.Region region){
         return (int)Math.round(100*Math.min(1,Math.sqrt(pressure(region)/300.)));
     }
-    void drawWater(Factory site,int liters){
+    void drawWater(Factory site,double liters){
         double raw=liters/output(site.region).recovery;
         intake+=raw;delivered+=liters;
         double fee=raw*tariff(site.region)/1000;

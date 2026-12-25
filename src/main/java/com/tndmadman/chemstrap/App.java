@@ -69,6 +69,7 @@ public class App extends JPanel {
         bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
         bind("R",()->{if(!menu)ResearchPanel.open(this);});
+        bind("I",()->{if(!menu)InventoryPanel.open(this,-1);});
         bind("G",()->{if(!menu)GasPanel.open(this);});
         bind("T",()->{if(!menu)ThermalPanel.open(this);});
         bind("W",()->{if(!menu)WaterPanel.open(this);});
@@ -127,12 +128,13 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*SCALE)+HALF)/80),y=(int)Math.floor(((my-430-dy)/(zoom*SCALE)+HALF)/80);
         return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
+    Stock.Kind vessel;
     Gas.Part gasDevice;
     Thermal.Device heating;
     Water.Part plumbing;
     Power.Part electrical;
     Hardware.Unit installing;
-    void cancel(){gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void cancel(){vessel=null;gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
@@ -167,6 +169,16 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        var stock=factory.room().stock;
+        if(tool==18&&vessel!=null){
+            if(stock.place(factory.room(),c,vessel)){cancel();message="Container installed. Press I to manage inventory.";}
+            else message="Choose a free tile inside the room.";
+            return;
+        }
+        if(stock.bins.containsKey(c)){
+            if(tool==-1)InventoryPanel.open(this,c);
+            return;
+        }
         Gas gas=factory.room().gas;
         if(tool==17&&gasDevice!=null){
             if(gas.place(factory.room(),gasDevice,c)){cancel();message="Gas device installed. Press G for controls.";}
@@ -515,6 +527,7 @@ public class App extends JPanel {
         room.power.draw(this,room);
         room.water.draw(this,room);
         GasDrawing.draw(this,room.gas);
+        InventoryPanel.draw(this,room);
         Lab current=lab;
         try{
             for(Lab other:room.lines)if(other!=current){
@@ -618,9 +631,10 @@ public class App extends JPanel {
         button("F"+room.floor+"  R"+room.number+"  /  Lines ("+room.lines.size()+")",202,16,204,42,false,()->factory.manage(this));
         txt(lab.sandbox()?"Unlimited":"$"+lab.cash,428,44,20,GOLD);
         for(int i=0;i<5;i++){int n=i;button(i==0?"II":Lab.SPEED[i]+"×",570+i*61,16,56,42,i==lab.speed,()->lab.speed=n);}
-        button("Reference",890,16,118,42,false,this::catalog);
-        button("Save",1018,16,93,42,false,()->slots(true));
-        button("Menu",1121,16,135,42,false,()->menu=true);
+        button("Reference",886,16,105,42,false,this::catalog);
+        button("Stock [I]",996,16,93,42,room.stock.alert(),()->InventoryPanel.open(this,-1));
+        button("Save",1094,16,75,42,false,()->slots(true));
+        button("Menu",1174,16,82,42,false,()->menu=true);
         plate(944,76,312,652);
         box(964,281,270,1,0x9fafb1,0);
         box(964,418,270,1,0x9fafb1,0);

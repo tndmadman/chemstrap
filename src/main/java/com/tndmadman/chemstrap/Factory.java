@@ -27,6 +27,7 @@ final class Factory {
         final Power power=new Power();
         final Water water=new Water();
         final Gas gas=new Gas();
+        final Stock stock=new Stock();
         boolean climate;
         Research.Station station=Research.Station.NONE;
         int color(){return switch(kind){
@@ -78,6 +79,10 @@ final class Factory {
         // Plan all links together. Only publish new routes if every line fits.
         boolean plan(boolean publish){
             boolean[] occupied=new boolean[Construction.CELLS];
+            for(int c:stock.bins.keySet()){
+                if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
+                occupied[c]=true;
+            }
             for(int c:gas.cells.values()){
                 if(c<0||c>=occupied.length||!contains(c)||occupied[c])return false;
                 occupied[c]=true;
@@ -186,6 +191,7 @@ final class Factory {
             }
             r.power.tick(r,steps);
             r.gas.tick(r,steps);
+            r.stock.tick(r,steps);
             if(r.power.online)for(Lab l:r.lines)l.automation.wattTicks+=(long)steps*Power.load(l);
             Thermal.tick(r,steps);
             if(r.power.online&&r.station!=Research.Station.NONE){
@@ -204,7 +210,11 @@ final class Factory {
             if(l.running){
                 l.fraction+=steps*l.automation.rate(l);
                 while(l.fraction>=100&&l.running){l.fraction-=100;l.step();}
-                if(!l.running)l.fraction=0;
+                if(!l.running){
+                    l.fraction=0;
+                    if(r.stock.auto&&!l.automation.enabled&&!research.store(l))
+                        research.log("Warning: automatic storage blocked   •   F"+r.floor+" R"+r.number);
+                }
             }
         }
         int waterBill=(int)waterDue;
@@ -260,11 +270,11 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-13");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-14");out.writeDouble(waterDue);out.writeUTF(region.name());out.writeDouble(unbilled);out.writeLong(research.remainder);research.write(out);research.writeQueue(out);research.writeLog(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
-                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);r.water.write(out);r.gas.write(out);out.writeInt(r.lines.size());
+                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());r.power.write(out);r.water.write(out);r.stock.write(out);r.gas.write(out);out.writeInt(r.lines.size());
                     for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);l.automation.write(out);l.automation.writeExtras(out);l.automation.writeControls(out);l.thermal.write(out);}
                 }
             }
@@ -274,7 +284,8 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean gases=header.equals("ChemStrap-Factory-13");
+            boolean stocked=header.equals("ChemStrap-Factory-14");
+            boolean gases=stocked||header.equals("ChemStrap-Factory-13");
             boolean thermal=gases||header.equals("ChemStrap-Factory-12");
             boolean plumbing=thermal||header.equals("ChemStrap-Factory-11");
             boolean electricity=plumbing||header.equals("ChemStrap-Factory-10");
@@ -318,6 +329,7 @@ final class Factory {
                 catch(IllegalArgumentException ex){throw new IOException("Unknown research equipment",ex);}
                 if(electricity)r.power.read(in);
                 if(plumbing)r.water.read(in);
+                if(stocked)r.stock.read(in,r.gas);
                 if(gases)r.gas.read(in);
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");

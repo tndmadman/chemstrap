@@ -11,7 +11,7 @@ final class Automation {
         IDLE("Idle (1=yes)"), VOLUME("Receiver (L)"), DYE("Dye (g/L)"), TARGET("Order (g/L)"),
         MATCH("Order matched (1=yes)"), CASH("Site cash ($)"), GRIT("Grit (g)"), SALES("Delivered"), SPACE("Free slots"),
         TEMP("Temperature °C *"), PRESSURE("Gauge kPa *"), PH("pH ×10 *"), CONDUCT("Conductivity µS/cm *"),
-        LEVEL("Receiver level %"), FLOW("Flow mL/s"), PURITY("Dye purity % *"), GAS("Gas test"), LEAK("Leak test"),
+        LEVEL("Receiver level %"), FLOW("Flow mL/s"), PURITY("Dye purity % *"), GAS("Gas test"), LEAK("Storage leak / test"),
         WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L"), W_TEMP("Water °C"), W_PRESS("Water kPa"), W_HARD("Hardness mg/L"),
         W_TDS("Minerals mg/L"), W_PH("Water pH ×100"), W_EC("Water µS/cm"), W_DIRT("Impurity µg/L"),
         W_GAS("Gas µg/L"), W_YIELD("Recovery %"), G_PRESS("Gas kPa"), G_DENS("Gas mg/L"), G_FLOW("Gas mmol/s"), ICE("Ice %"), VAPOR("Vapor %"), KELVIN("Temperature K ×10"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
@@ -42,7 +42,7 @@ final class Automation {
                 case FLOW -> l.running?(int)Math.round(250*l.automation.rate(l)/100.):0;
                 case PURITY -> liquid?100:-1;
                 case GAS -> l.automation.gas?1:0;
-                case LEAK -> l.automation.leak?1:0;
+                case LEAK -> l.automation.leak||l.build.room.stock.alert()?1:0;
                 case WEAR -> wear;
                 case VIBRATION -> l.running?10+wear:0;
                 case ENERGY -> (int)Math.min(Integer.MAX_VALUE,l.automation.wattTicks/72000);
@@ -63,7 +63,7 @@ final class Automation {
                     yield (int)Math.round(this==G_PRESS?gas.pressure():this==G_DENS?1000*gas.density():1000*gas.flow);
                 }
                 case WATER -> l.automation.water;
-                case SPACE -> site.research.capacity()-site.research.stored;
+                case SPACE -> site.research.freeBatches();
             };
         }
     }

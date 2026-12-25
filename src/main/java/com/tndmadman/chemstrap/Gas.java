@@ -20,6 +20,7 @@ final class Gas {
     final double[] top=new double[3],bottom=new double[3],water=new double[3],exhaust=new double[3];
     int species=1,limit=150;
     boolean real=true,sample;
+    double reserve;
     double returned,tank,cylinder,temperature=AMBIENT,tankTemp=AMBIENT,scrubbed,imported,flow;
     boolean has(Part p){return cells.containsKey(p);}
     boolean runs(Part p){return has(p)&&on.contains(p);}
@@ -44,7 +45,7 @@ final class Gas {
     }
     static double sum(double[] a){return a[0]+a[1]+a[2];}
     double amount(){return sum(top)+sum(bottom);}
-    double accounted(){return returned+amount()+sum(water)+sum(exhaust)+tank+cylinder+scrubbed;}
+    double accounted(){return reserve+returned+amount()+sum(water)+sum(exhaust)+tank+cylinder+scrubbed;}
     double ideal(){return amount()*R*temperature/VOLUME;}
     double z(){
         double b=0;

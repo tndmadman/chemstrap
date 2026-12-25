@@ -242,17 +242,27 @@ final class Research {
         if(l.running||l.ready||l.pos[1]<0||l.complete())return false;
         l.assigned=!l.assigned;return true;
     }
+    long availableBatches(){return stored+Stock.volume(site,Stock.Content.DYE,false)/2000;}
+    int freeBatches(){return (int)Math.min(Integer.MAX_VALUE,capacity()-stored+Stock.volume(site,Stock.Content.DYE,true)/2000);}
     boolean store(){
         return store(site.active);
     }
     boolean store(Lab l){
-        if(!l.thermal.allLiquid()||l.automation.hardware.stopped||!l.ready||l.extra!=0||stored>=capacity())return false;
-        stored++;l.clear();return true;
+        if(!l.thermal.allLiquid()||l.automation.hardware.stopped||!l.ready||l.extra!=0)return false;
+        if(!Stock.transfer(site,Stock.Content.DYE,2000)){
+            if(stored>=capacity())return false;
+            stored++;
+        }
+        l.clear();return true;
     }
     boolean retrieve(){
         Lab l=site.active;
-        if(l.automation.hardware.stopped||stored==0||l.build.locked()||l.pos[2]<0||l.complete())return false;
-        stored--;l.thermal.h=Thermal.liquid(21);l.ticks=160;l.ready=true;l.extra=0;return true;
+        if(l.automation.hardware.stopped||l.build.locked()||l.pos[2]<0||l.complete())return false;
+        if(!Stock.transfer(site,Stock.Content.DYE,-2000)){
+            if(stored==0)return false;
+            stored--;
+        }
+        l.thermal.h=Thermal.liquid(21);l.ticks=160;l.ready=true;l.extra=0;return true;
     }
     String blocked(Tech t){
         if(known.contains(t))return "Unlocked";

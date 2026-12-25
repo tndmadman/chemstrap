@@ -48,7 +48,12 @@ final class Lab {
     }
     private void useWater(int liters){
         automation.water+=liters;
-        if(build.room!=null&&build.room.site!=null)build.room.water.drawWater(build.room.site,liters);
+        if(build.room!=null&&build.room.site!=null){
+            Factory site=build.room.site;
+            int used=(int)Math.min(liters*1000,Stock.volume(site,Stock.Content.WATER,false));
+            if(used>0)Stock.transfer(site,Stock.Content.WATER,-used);
+            build.room.water.drawWater(site,liters-used/1000.);
+        }
     }
     boolean start(){
         if((build.room!=null&&(!build.room.water.supply||!build.room.power.available()))||automation.hardware.stopped||assigned||!connected()||ready||running||complete()||(!sandbox()&&cash<batchCost()))return false;

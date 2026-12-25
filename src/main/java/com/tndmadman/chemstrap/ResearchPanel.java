@@ -121,9 +121,9 @@ final class ResearchPanel extends JPanel {
         summary.setText(research.points()+" RP     /     "+String.format(java.util.Locale.ROOT,"%.2f",rate)+" RP per sim second     /     "+(line.sandbox()?"Sandbox":"$"+line.cash)+(line.speed==0?"     PAUSED":""));
         assign.setEnabled(line.pos[1]>=0&&!line.ready&&!line.running&&!line.complete());
         assign.setText(line.assigned?"Release filter":line.pos[1]<0?"Place a filter first":"Assign filter");
-        store.setEnabled(line.ready&&line.thermal.allLiquid()&&line.extra==0&&research.stored<research.capacity());
-        take.setEnabled(research.stored>0&&!line.build.locked()&&line.pos[2]>=0&&!line.complete());
-        stock.setText("Shared storage   "+research.stored+" / "+research.capacity()+" batches     •     Clear, undiluted 2 L batches only");
+        store.setEnabled(line.ready&&line.thermal.allLiquid()&&line.extra==0&&research.freeBatches()>0);
+        take.setEnabled(research.availableBatches()>0&&!line.build.locked()&&line.pos[2]>=0&&!line.complete());
+        stock.setText("Shared storage   "+research.availableBatches()+" available   /   "+research.freeBatches()+" free batches     •     Clear, undiluted 2 L batches only");
         if(controller!=null)controller.refresh();
         if(map!=null)map.refresh();
         if(desk!=null)desk.refresh();
