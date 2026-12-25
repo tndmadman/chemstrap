@@ -12,7 +12,7 @@ import javax.swing.table.TableRowSorter;
 
 public class App extends JPanel {
     static final int W=1280,H=800;
-    static final int BG=0x101b21,PANEL=0x1c3039,INK=0xf3f7ee,MUTED=0xa9bec3,GREEN=0x8de4b6,GOLD=0xffca77,BLUE=0x63ceff;
+    static final int BG=0xECEFF1,PANEL=0xF8FAFB,INK=0x142728,MUTED=0x465B60,GREEN=0x46C878,LABEL=0x11623B,GOLD=0x805010,BLUE=0x63ceff;
     static final Path HOME=Path.of(System.getProperty("user.home"),".chemstrap");
     record Hit(Rectangle area,Runnable run){}
     final ArrayList<Hit> hits=new ArrayList<>();
@@ -140,23 +140,42 @@ public class App extends JPanel {
     void txt(String s,int x,int y,int size,int c){
         g.setFont(new Font("SansSerif",size>=18?1:0,size));g.setColor(color(c));g.drawString(s,x,y);
     }
+    void plate(int x,int y,int w,int h){
+        box(x,y+2,w,h,0xa3afb3,12);
+        box(x,y,w,h,0x859598,12);
+        box(x+1,y+1,w-2,h-2,PANEL,11);
+        g.setPaint(new GradientPaint(x,y,Color.WHITE,x,y+h,color(0xdce3e6)));
+        g.fillRoundRect(x+3,y+3,w-6,h-6,9,9);
+        for(int a:new int[]{x+13,x+w-13})for(int b:new int[]{y+13,y+h-13}){
+            box(a-5,b-5,10,10,0x829194,10);
+            box(a-4,b-4,8,8,0xd5dddf,8);
+            g.setColor(color(MUTED));g.drawLine(a-2,b+2,a+2,b-2);
+        }
+    }
     void button(String s,int x,int y,int w,int h,boolean on,Runnable r){
         Rectangle area=new Rectangle(x,y,w,h);boolean hover=area.contains(mx,my);
-        box(x,y,w,h,on?(hover?0xb6f1ce:GREEN):(hover?0x40606b:0x29424e),10);
-        txt(s,x+14,y+h/2+6,16,on?BG:INK);hits.add(new Hit(area,r));
+        box(x,y+2,w,h,0x9daaad,8);
+        box(x,y,w,h,on||hover?LABEL:0x7c8e92,8);
+        box(x+1,y+1,w-2,h-3,on?GREEN:hover?0xd1f5df:0xcbd4d7,7);
+        g.setPaint(new GradientPaint(x,y,color(on?0x8be4ac:0xffffff),x,y+h-6,
+                color(on?GREEN:hover?0xd1f5df:0xe2e7e9)));
+        g.fillRoundRect(x+2,y+2,w-4,h-6,6,6);
+        if(on||hover)box(x+4,y+6,4,h-13,on?LABEL:GREEN,3);
+        txt(s,x+14,y+h/2+5,16,INK);hits.add(new Hit(area,r));
     }
     void menuScreen(){
         box(0,0,W,H,BG,0);
-        box(486,32,762,736,PANEL,30);
-        for(int i=0;i<18;i++)for(int j=0;j<17;j++)box(512+41*i,62+j*41,2,2,0x496169,0);
-        txt("CHEMSTRAP",60,99,48,INK);txt("PROCESS LAB    /    FOUNDATION   0.1",63,134,16,GREEN);
+        plate(486,32,762,736);
+        box(60,54,8,48,GREEN,2);
+        for(int i=0;i<18;i++)for(int j=0;j<17;j++)box(512+41*i,62+j*41,2,2,0xc8d1d3,0);
+        txt("CHEMSTRAP",79,99,48,INK);txt("PROCESS LAB    /    FOUNDATION   0.1",63,134,16,LABEL);
         String[] labels={"Continue","New career","Campaign","Sandbox","Load game","Mod manager","Settings","Developer tools","Credits"};
         Runnable[] actions={this::resume,this::career,()->begin("Campaign",500),()->begin("Sandbox",0),()->slots(false),
             ()->info("Catalog packs in ./mods  •  Restart to reload\n"+String.join("\n",book.packs)),
             this::settings,()->info("Simulation: 20 ticks per second at 1×\nCatalog entries: "+book.rows.size()+"\nSaves: "+HOME+"\n"+(lab==null?"No active lab":lab.mode+" / tick "+lab.ticks+" / shipped "+lab.sold)),
             ()->info("ChemStrap   •   tndmadman\nJava2D edition\nElement reference: IUPAC periodic table")};
         for(int i=0;i<labels.length;i++)button(labels[i],62,172+59*i,354,48,i==(lab==null&&!hasSave()?1:0),actions[i]);
-        txt("FIRST CONTRACT",550,108,15,GREEN);txt("The cloudy shipment",548,157,36,INK);
+        txt("FIRST CONTRACT",550,108,15,LABEL);txt("The cloudy shipment",548,157,36,INK);
         txt("Separate the grit. Keep the dissolved dye.",550,193,20,MUTED);
         pipe(646,380,1082,380,true);
         for(int i=0;i<3;i++)machine(646+i*218,380,i,2.38,i==0?.94:.65,false);
@@ -181,7 +200,7 @@ public class App extends JPanel {
     void machine(int x,int y,int n,double z,double fill,boolean selected){
         AffineTransform t=g.getTransform();g.translate(x,y);g.scale(z,z);
         box(-30,-27,68,66,0x17282c,15);
-        box(-34,-34,68,68,selected?GOLD:0x50636a,14);
+        box(-34,-34,68,68,selected?GREEN:0x50636a,14);
         box(-31,-31,62,62,0x243640,12);
         for(int a:new int[]{-26,26})for(int b:new int[]{-26,26})box(a-2,b-2,4,4,0xc6d1cd,4);
         g.setPaint(new GradientPaint(-24,-26,color(0xf0f3e9),17,23,color(0x657780),true));g.fillOval(-29,-29,58,58);
@@ -198,7 +217,7 @@ public class App extends JPanel {
             if(height>0)box(-21,21-height,42,1,0xb1efff,0);
         }
         g.setClip(clip);g.setColor(new Color(255,255,255,125));g.drawArc(-19,-19,38,38,72,76);
-        box(-12,17,24,13,0x172a31,5);txt(new String[]{"IN","F","OUT"}[n],n==2?-10:-6,27,10,INK);
+        box(-12,17,24,13,0x172a31,5);txt(new String[]{"IN","F","OUT"}[n],n==2?-10:-6,27,10,0xf3f7ee);
         g.setTransform(t);
     }
     int x(int i){return lab.pos[i]%10*80-360;}
@@ -225,27 +244,29 @@ public class App extends JPanel {
     }
     void play(){
         box(0,0,W,H,BG,0);floor();
-        txt("CHEMSTRAP",24,44,23,GREEN);txt(lab.mode+"  /  Garage",214,43,17,INK);
+        txt("CHEMSTRAP",24,44,23,LABEL);txt(lab.mode+"  /  Garage",214,43,17,INK);
         txt(lab.sandbox()?"Unlimited":"$"+lab.cash,428,44,20,GOLD);
         for(int i=0;i<5;i++){int n=i;button(i==0?"II":Lab.SPEED[i]+"×",570+i*61,16,56,42,i==lab.speed,()->lab.speed=n);}
         button("Reference",890,16,118,42,false,this::catalog);
         button("Save",1018,16,93,42,false,()->slots(true));
         button("Menu",1121,16,135,42,false,()->menu=true);
-        box(944,76,312,652,PANEL,16);
-        txt(lab.sandbox()?"PRACTICE ORDER":"CUSTOMER ORDER",964,112,14,GREEN);
+        plate(944,76,312,652);
+        box(964,281,270,1,0x9fafb1,0);
+        box(964,418,270,1,0x9fafb1,0);
+        txt(lab.sandbox()?"PRACTICE ORDER":"CUSTOMER ORDER",964,112,14,LABEL);
         txt(lab.target()==0?"Cloudy shipment":"Lighter shade",964,150,24,INK);
         txt("Clear blue solution   /   "+(lab.target()==0?"3":"2")+" g/L",964,182,16,INK);
         txt(lab.complete()?"3 of 3 delivered":(lab.sold%3)+" of 3 delivered",964,213,16,MUTED);
-        for(int i=0;i<3;i++)box(964+92*i,228,85,6,i<lab.sold%3||lab.complete()?GREEN:0x45606b,4);
+        for(int i=0;i<3;i++)box(964+92*i,228,85,6,i<lab.sold%3||lab.complete()?GREEN:0xb2bfc2,4);
         txt(lab.sandbox()?"No costs or payouts":"Cost $20    /    Payout $"+lab.price(),964,264,16,GOLD);
-        txt("PRODUCTION LINE",964,310,14,GREEN);
+        txt("PRODUCTION LINE",964,310,14,LABEL);
         for(int i=0;i<3;i++){
             txt(Lab.TOOLS[i],964,342+i*31,17,INK);
-            txt(lab.pos[i]<0?"Place":i>0&&!lab.linked[i-1]?"Link":"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:GREEN);
+            txt(lab.pos[i]<0?"Place":i>0&&!lab.linked[i-1]?"Link":"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
         }
         txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
         String status=lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
-        txt(status,964,483,19,INK);box(964,499,270,7,0x405968,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
+        txt(status,964,483,19,INK);box(964,499,270,7,0xb2bfc2,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
         if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
         else if(lab.ready){
             if(lab.extra==lab.target())button("Deliver batch",964,533,270,48,true,()->{lab.ship();message=lab.complete()?"Campaign complete. Three batches delivered.":"Delivered! Total shipments: "+lab.sold;});
@@ -261,7 +282,7 @@ public class App extends JPanel {
         for(int i=0;i<4;i++){int n=i;button(i==3?"Link ports":(i+1)+"  "+Lab.TOOLS[i],24+i*154,742,146,43,tool==i,()->choose(n));}
         button("Inspect",642,742,108,43,tool==-1,this::cancel);
         txt("Wheel zoom   /   Middle drag pan   /   Space pause",784,770,16,MUTED);
-        box(88,82,770,40,BG,9);txt(message,102,108,16,INK);
+        box(88,82,770,40,0xced8da,6);box(88,82,6,40,GREEN,2);txt(message,102,108,16,INK);
     }
     protected void paintComponent(Graphics gr){
         super.paintComponent(gr);g=(Graphics2D)gr.create();g.translate(ox(),oy());g.scale(scale(),scale());
