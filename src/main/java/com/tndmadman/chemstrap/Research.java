@@ -7,7 +7,7 @@ final class Research {
     static final class Tech {
         static final String[] FIELDS={"General chemistry","Organic chemistry","Inorganic chemistry","Physical chemistry","Electrochemistry","Materials science","Industrial engineering","Automation and robotics","Environmental chemistry"};
         static final String[] KEYS={"General","Organic","Inorganic","Physical","Electrochemistry","Materials","Industrial","Automation","Environmental"};
-        static final int[] COLORS={0x2878dd,0x24865d,0x7761c3,0x087e9d,0xc58c08,0xb05286,0xdc6921,0x485d8c,0x618523};
+        static final int[] COLORS={0x438aca,0x55ab74,0xaa79c7,0x4dbac8,0xe2b63f,0xcf7399,0xea9350,0x788bc3,0x94bd55};
         static final Map<String,Tech> ALL=new LinkedHashMap<>();
         static final String[] BONUS={"speed","storage","yield","study"};
         static final String[] BENEFITS={"+1 percentage point of base production speed","+1 shared storage slot","+$1 per delivered batch","+1 RP per 20 simulated seconds per assigned filter"};
@@ -97,6 +97,99 @@ final class Research {
         }
         public String toString(){return title;}
     }
+    final ArrayList<Tech> queue=new ArrayList<>();
+    final Set<Tech> passed=new HashSet<>();
+    int activeTicks,breakthroughs;
+    long randomState=new Random().nextLong()|1L;
+    String notice="";
+    enum Station {
+        NONE("No dedicated equipment",0,0), BASIC("Bench analyzer",1,80),
+        PRECISION("Precision analyzer",2,160), ADVANCED("Automated spectrometer",4,320);
+        final String label;
+        final int efficiency,cost;
+        Station(String label,int efficiency,int cost){this.label=label;this.efficiency=efficiency;this.cost=cost;}
+        Station next(){return this==ADVANCED?null:values()[ordinal()+1];}
+    }
+    boolean upgrade(){
+        var room=site.room();Station next=room.station.next();
+        if(next==null||!site.active.sandbox()&&site.active.cash<next.cost)return false;
+        if(!site.active.sandbox())site.active.cash-=next.cost;
+        room.station=next;return true;
+    }
+    int stationRate(Factory.Room room){return room.station.efficiency*rate(room);}
+    double totalRate(){
+        double result=0;
+        for(var room:site.rooms){
+            result+=stationRate(room);
+            for(var l:room.lines)if(l.assigned)result+=rate(room)+bonuses[3]/20.;
+        }
+        return result;
+    }
+    static boolean ranked(Tech t){return t.bonus>=0&&!t.id.equals("INTEGRATION");}
+    static Set<Tech> ancestors(Tech node){
+        Set<Tech> result=new LinkedHashSet<>();
+        ArrayDeque<Tech> open=new ArrayDeque<>(Arrays.asList(node.needs));
+        while(!open.isEmpty()){
+            Tech t=open.pop();
+            if(result.add(t))Collections.addAll(open,t.needs);
+        }
+        return result;
+    }
+    void enqueue(Tech target){
+        if(known.contains(target))return;
+        var needed=ancestors(target);needed.add(target);
+        Set<Tech> seen=new HashSet<>(queue);
+        for(Tech t:Tech.ALL.values())if(needed.contains(t)&&!known.contains(t)&&seen.add(t))queue.add(t);
+    }
+    void remove(Tech t){
+        Set<Tech> removed=new HashSet<>();removed.add(t);
+        for(Tech node:queue)for(Tech need:node.needs)if(removed.contains(need))removed.add(node);
+        queue.removeAll(removed);passed.removeAll(removed);
+    }
+    boolean move(int i,int delta){
+        int j=i+delta;
+        if(i<0||i>=queue.size()||j<0||j>=queue.size()||Math.abs(delta)!=1)return false;
+        Tech early=queue.get(Math.min(i,j)),late=queue.get(Math.max(i,j));
+        if(Arrays.asList(late.needs).contains(early))return false;
+        Collections.swap(queue,i,j);return true;
+    }
+    boolean qualify(Tech t,int answer){
+        return queue.contains(t)&&answer==t.answer&&passed.add(t);
+    }
+    void advance(int steps,boolean generating){
+        if(steps<=0)return;
+        if(generating){
+            activeTicks+=steps;
+            if(activeTicks>=600){
+                activeTicks-=600;
+                randomState^=randomState<<13;randomState^=randomState>>>7;randomState^=randomState<<17;
+                if(Long.remainderUnsigned(randomState,5)==0){
+                    breakthroughs++;progress+=200;notice="Scientific breakthrough! +10 RP";
+                }
+            }
+        }
+        if(!queue.isEmpty()){
+            Tech head=queue.get(0);
+            if(passed.contains(head)&&unlock(head,head.answer))notice="Research complete • "+head.title;
+        }
+    }
+    void writeQueue(DataOutputStream out)throws IOException{
+        out.writeInt(activeTicks);out.writeInt(breakthroughs);out.writeLong(randomState);
+        out.writeInt(queue.size());
+        for(Tech t:queue){out.writeUTF(t.id);out.writeBoolean(passed.contains(t));}
+    }
+    void readQueue(DataInputStream in)throws IOException{
+        activeTicks=in.readInt();breakthroughs=in.readInt();randomState=in.readLong();
+        int n=in.readInt();
+        if(activeTicks<0||activeTicks>=600||breakthroughs<0||randomState==0||n<0||n>Tech.ALL.size())
+            throw new IOException("Invalid research queue");
+        Set<Tech> seen=new HashSet<>(known);
+        for(int i=0;i<n;i++){
+            Tech t=lookup(in.readUTF());
+            if(!seen.containsAll(Arrays.asList(t.needs))||!seen.add(t))throw new IOException("Invalid prerequisite order");
+            queue.add(t);if(in.readBoolean())passed.add(t);
+        }
+    }
     final Factory site;
     final Set<Tech> known=new LinkedHashSet<>();
     final int[] bonuses=new int[4];
@@ -149,7 +242,7 @@ final class Research {
         if(!blocked(t).isEmpty()||choice!=t.answer)return false;
         progress-=20L*t.points;
         if(!site.active.sandbox())site.active.cash-=t.cost;
-        recordTech(t);return true;
+        recordTech(t);queue.remove(t);passed.remove(t);return true;
     }
     void write(DataOutputStream out)throws IOException{
         out.writeLong(progress);out.writeInt(stored);out.writeInt(known.size());

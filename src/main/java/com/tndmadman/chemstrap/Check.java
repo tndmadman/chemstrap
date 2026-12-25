@@ -74,6 +74,42 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void projects(Path dir)throws Exception{
+        Factory f=new Factory(new Lab("Career",1000));Research r=f.research;
+        var meter=Research.Tech.METER;var flow=Research.Tech.FLOW;var rack=Research.Tech.RACK;
+        var analysis=Research.Tech.ANALYSIS;
+        r.enqueue(analysis);r.enqueue(flow);
+        check(r.queue.equals(java.util.List.of(meter,flow,rack,analysis)));
+        check(!r.move(0,1)&&r.move(1,1)&&!r.move(3,-1));
+        r.remove(flow);check(r.queue.equals(java.util.List.of(meter,rack)));r.enqueue(analysis);
+        check(!r.qualify(meter,0)&&r.qualify(meter,1)&&r.qualify(rack,2));
+        check(r.upgrade()&&r.totalRate()==1&&r.upgrade()&&r.totalRate()==2);
+        f.active.speed=0;f.tick();check(r.activeTicks==0&&r.progress==0);
+        f.active.speed=1;for(int i=0;i<79;i++)f.tick();check(r.known.isEmpty());
+        Path p=dir.resolve("projects.dat");f.save(p);f=Factory.load(p);Files.delete(p);r=f.research;
+        check(r.queue.size()==4&&r.passed.size()==2&&r.activeTicks==79&&r.totalRate()==2);
+        check(f.active.cash==760);f.tick();check(f.active.cash==720&&r.known.contains(meter));
+        f.active.cash=0;for(int i=0;i<120;i++)f.tick();
+        check(!r.known.contains(rack)&&r.points()==12);
+        f.active.cash=600;f.tick();check(r.known.contains(rack)&&f.active.cash==540);
+        check(r.upgrade()&&r.totalRate()==4&&!r.upgrade());
+        r.randomState=5;r.activeTicks=599;
+        long before=r.progress;f.tick();check(r.breakthroughs==1&&r.progress==before+204);
+        var panel=new ResearchPanel(f);panel.map=new TechMap(panel);var map=panel.map;
+        check(map.statusColor(meter)==TechMap.GOLD&&map.statusColor(analysis)==TechMap.RED);
+        r.progress=400;check(map.statusColor(flow)==TechMap.GREEN);
+        map.select(analysis,true);check(map.path.size()==3&&map.path.contains(meter));
+        var desk=new ResearchDesk(panel);
+        desk.setSize(1100,610);layout(desk);
+        for(int i=0;i<35;i++)desk.refresh();
+        check(desk.active.getValue()==1000);
+        var image=new BufferedImage(1100,610,BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();desk.printAll(g);g.dispose();
+        ImageIO.write(image,"png",Path.of("build/queue.png").toFile());
+        r.enqueue(Research.Tech.ALL.get("INTEGRATION"));
+        check(r.queue.size()==Research.Tech.ALL.size()-r.known.size());
+        r.remove(flow);check(r.queue.isEmpty());
+    }
     static void network(App a,Path dir)throws Exception{
         Factory f=new Factory(new Lab("Career",1000000));Research r=f.research;
         check(Research.Tech.ALL.size()>=500);
@@ -227,7 +263,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -291,7 +327,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

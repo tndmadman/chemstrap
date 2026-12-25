@@ -22,6 +22,10 @@ final class TechMap extends JPanel {
     final ArrayList<Tech> found=new ArrayList<>();
     Tech selected=Tech.METER;
     int cursor;
+    Set<Tech> path=Set.of();
+    final JButton queue=new JButton();
+    static final int GOLD=0xffcf4a,GREEN=0x67d995,RED=0xf58a86;
+    int statusColor(Tech t){return research.known.contains(t)?GOLD:research.blocked(t).isEmpty()?GREEN:RED;}
     TechMap(ResearchPanel controls){
         super(new BorderLayout(8,8));this.controls=controls;research=controls.research;
         setBorder(BorderFactory.createEmptyBorder(10,10,10,10));setBackground(new Color(App.BG));
@@ -50,11 +54,16 @@ final class TechMap extends JPanel {
         info.setBackground(Color.WHITE);
         info.add(description,BorderLayout.NORTH);JPanel links=new JPanel(new BorderLayout());links.setBackground(Color.WHITE);links.add(dependencies,BorderLayout.NORTH);info.add(links);
         JScrollPane scroll=new JScrollPane(info);scroll.setBorder(null);side.add(scroll);
-        JPanel actions=new JPanel(new GridLayout(2,1));actions.setOpaque(false);
-        actions.add(status);actions.add(challenge);side.add(actions,BorderLayout.SOUTH);
+        JPanel actions=new JPanel(new GridLayout(3,1));actions.setOpaque(false);
+        actions.add(status);actions.add(challenge);actions.add(queue);
+        queue.addActionListener(e->{
+            research.enqueue(selected);
+            controls.refresh();
+            if(controls.desk!=null)controls.tabs.setSelectedComponent(controls.desk);
+        });side.add(actions,BorderLayout.SOUTH);
         challenge.addActionListener(e->{controls.challenge(selected);refresh();});
         add(side,BorderLayout.EAST);
-        add(new JLabel("Drag to pan   •   Wheel to zoom   •   Click a node for its challenge   •   Select a prerequisite to jump to it"),BorderLayout.SOUTH);
+        add(new JLabel("Gold: unlocked    •    Green: available    •    Red: locked    •    Cyan: prerequisite path    •    Drag to pan, scroll to zoom"),BorderLayout.SOUTH);
         filter();select(Tech.METER,true);
         canvas.addComponentListener(new ComponentAdapter(){public void componentResized(ComponentEvent e){center();}});
     }
@@ -75,7 +84,7 @@ final class TechMap extends JPanel {
         canvas.repaint();
     }
     void select(Tech t,boolean focus){
-        selected=t;dependencies.removeAll();
+        path=Research.ancestors(t);selected=t;dependencies.removeAll();
         description.setText((t.bonus<0?"Foundation":t.id.equals("INTEGRATION")?"All disciplines":Tech.FIELDS[t.branch])+"\n\n"+t.title+"\n"+t.points+" RP   •   "+(research.site.active.sandbox()?"Sandbox":"$"+t.cost)+
                 "\n\n"+t.effect+"\n\n"+(t.needs.length==0?"Starting technology":"Prerequisites"));
         description.setRows(11);
@@ -89,7 +98,10 @@ final class TechMap extends JPanel {
         balance.setText(research.known.size()+" / "+Tech.ALL.size()+"    •    "+research.points()+" RP    •    "+(research.site.active.sandbox()?"Free":"$"+research.site.active.cash));
         String block=found.isEmpty()?"No matches":research.blocked(selected);
         status.setText(block.isEmpty()?"Available":block);status.setToolTipText(block);
-        challenge.setEnabled(block.isEmpty());canvas.repaint();
+        challenge.setEnabled(block.isEmpty()&&!research.queue.contains(selected));
+        queue.setEnabled(!found.isEmpty()&&!research.known.contains(selected));
+        queue.setText(research.queue.contains(selected)?"Open queue":"Queue with prerequisites");
+        canvas.repaint();
     }
     final class Canvas extends JPanel {
         boolean vertical;
@@ -129,8 +141,8 @@ final class TechMap extends JPanel {
                 for(Tech dep:t.needs){
                     Rectangle p=boundsOf(dep);
                     if(!visible.intersects(p.union(r)))continue;
-                    boolean highlight=t==selected||dep==selected;
-                    g.setColor(new Color(highlight?0xffda82:research.known.contains(dep)?0x46c878:0x78909b));
+                    boolean highlight=t==selected||path.contains(t);
+                    g.setColor(new Color(highlight?0x75eaff:research.known.contains(dep)?0xffcf4a:0x78909b));
                     g.setStroke(new BasicStroke(highlight?3:1.3f));
                     double x=vertical?p.getCenterX():p.getMaxX(),y=vertical?p.getMaxY():p.getCenterY();
                     double u=vertical?r.getCenterX():r.x,v=vertical?r.y:r.getCenterY();
@@ -142,10 +154,10 @@ final class TechMap extends JPanel {
             for(Tech t:Tech.ALL.values()){
                 Rectangle r=boundsOf(t);if(!visible.intersects(r))continue;
                 int x=r.x,y=r.y;
-                g.setComposite(AlphaComposite.SrcOver.derive(filtered&&!found.contains(t)&&selected!=t?.32f:1f));
-                g.setColor(new Color(research.known.contains(t)?0xc5f0d4:0xf5f8fa));g.fillRoundRect(x,y,177,74,10,10);
+                g.setComposite(AlphaComposite.SrcOver.derive(filtered&&!found.contains(t)&&!path.contains(t)&&selected!=t?.32f:1f));
+                g.setColor(new Color(statusColor(t)));g.fillRoundRect(x,y,177,74,10,10);
                 g.setColor(new Color(t.bonus<0||t.id.equals("INTEGRATION")?0x526673:Tech.COLORS[t.branch]));g.fillRoundRect(x+3,y+4,7,66,5,5);
-                if(selected==t){g.setStroke(new BasicStroke(3));g.setColor(new Color(0xffda82));g.drawRoundRect(x-3,y-3,183,80,13,13);}
+                if(selected==t){g.setStroke(new BasicStroke(3));g.setColor(new Color(0x75eaff));g.drawRoundRect(x-3,y-3,183,80,13,13);}
                 if(scale<.34)continue;
                 g.setColor(new Color(App.INK));g.setFont(new Font("SansSerif",Font.BOLD,12));
                 String title=t.title;int end=title.length();

@@ -25,6 +25,7 @@ final class Factory {
         final Kind kind;
         Factory site;
         boolean climate;
+        Research.Station station=Research.Station.NONE;
         int color(){return switch(kind){
             case GARAGE -> App.LABEL;
             case GENERAL -> 0x2878dd;
@@ -151,8 +152,13 @@ final class Factory {
     void tick(){
         int steps=Lab.SPEED[active.speed];
         if(steps==0)return;
+        boolean generating=false;
+        for(Room r:rooms)if(r.station!=Research.Station.NONE){
+            research.progress+=(long)steps*research.stationRate(r);generating=true;
+        }
         for(Room r:rooms)for(Lab l:r.lines){
             if(l.assigned){
+                generating=true;
                 research.progress+=(long)steps*research.rate(r);
                 research.remainder+=(long)steps*research.bonuses[3];
                 research.progress+=research.remainder/20;
@@ -164,6 +170,7 @@ final class Factory {
                 if(!l.running)l.fraction=0;
             }
         }
+        research.advance(steps,generating);
     }
     String label(Lab l){
         Room r=l.build.room;
@@ -214,11 +221,11 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-4");out.writeLong(research.remainder);research.write(out);out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-5");out.writeLong(research.remainder);research.write(out);research.writeQueue(out);out.writeInt(rooms.size());
                 for(Room r:rooms){
                     out.writeInt(r.floor);out.writeInt(r.number);
                     out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
-                    out.writeBoolean(r.climate);out.writeInt(r.lines.size());
+                    out.writeBoolean(r.climate);out.writeUTF(r.station.name());out.writeInt(r.lines.size());
                     for(Lab l:r.lines){out.writeBoolean(l==active);out.writeBoolean(l.assigned);out.writeInt(l.fraction);l.write(out);}
                 }
             }
@@ -228,13 +235,15 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            boolean extended=header.equals("ChemStrap-Factory-4");
+            boolean queued=header.equals("ChemStrap-Factory-5");
+            boolean extended=queued||header.equals("ChemStrap-Factory-4");
             boolean specialized=extended||header.equals("ChemStrap-Factory-3");
             boolean modern=specialized||header.equals("ChemStrap-Factory-2");
             if(!modern&&!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
             Factory f=new Factory();
             if(extended)f.research.remainder=in.readLong();
             if(specialized)f.research.read(in);
+            if(queued)f.research.readQueue(in);
             int count=in.readInt();
             for(int i=0;i<count;i++){
                 int floor=in.readInt(),number=in.readInt();
@@ -247,6 +256,8 @@ final class Factory {
                     r=new Room(floor,number,kind,w,h);
                 }else r=new Room(floor,number);
                 f.append(r);if(specialized)r.climate=in.readBoolean();
+                if(queued)try{r.station=Research.Station.valueOf(in.readUTF());}
+                catch(IllegalArgumentException ex){throw new IOException("Unknown research equipment",ex);}
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");
                 for(int k=0;k<lines;k++){

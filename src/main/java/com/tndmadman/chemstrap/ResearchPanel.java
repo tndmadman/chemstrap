@@ -12,6 +12,8 @@ final class ResearchPanel extends JPanel {
     final JLabel summary=new JLabel(),stock=new JLabel(),stats=new JLabel(),feedback=new JLabel(" ");
     final JButton assign=new JButton(),store=new JButton("Store 2 L"),take=new JButton("Retrieve 2 L");
     TechMap map;
+    ResearchDesk desk;
+    final JTabbedPane tabs=new JTabbedPane();
     final JCheckBox climate;
     ResearchPanel(Factory f){
         super(new BorderLayout(12,12));
@@ -38,7 +40,7 @@ final class ResearchPanel extends JPanel {
         take.addActionListener(e->{if(research.retrieve())feedback.setText("Batch moved to the receiver for delivery.");refresh();});
         actions.add(stock);
         body.add(actions,BorderLayout.NORTH);
-        JTextArea tips=new JTextArea("Open the Technology network tab to unlock upgrades. Start with Precision metering, then unlock Flow control and Stackable storage. Automated analysis opens the nine disciplines.\n\nCash and RP are spent only after a correct answer.");
+        JTextArea tips=new JTextArea("Open the Technology network tab to unlock upgrades. Start with Precision metering, then unlock Flow control and Stackable storage. Automated analysis opens the nine disciplines.\n\nOpen Queue & equipment to install a dedicated analyzer, review discipline progress or prepare queued challenges. Passed projects spend funds and RP in queue order.");
         tips.setLineWrap(true);tips.setWrapStyleWord(true);tips.setEditable(false);tips.setBorder(new EmptyBorder(18,18,18,18));
         body.add(tips);
         add(body);add(feedback,BorderLayout.SOUTH);refresh();
@@ -61,8 +63,7 @@ final class ResearchPanel extends JPanel {
         JOptionPane.showMessageDialog(this,feedback.getText(),t.title,JOptionPane.INFORMATION_MESSAGE);
     }
     void refresh(){
-        double rate=0;
-        for(var r:factory.rooms)for(var l:r.lines)if(l.assigned)rate+=research.rate(r)+research.bonuses[3]/20.;
+        double rate=research.totalRate();
         stats.setText("Batch cost "+(line.sandbox()?"free":"$"+line.batchCost())+"     •     Speed "+room.speedPercent()+"%     •     Research "+(research.rate(room)+research.bonuses[3]/20.)+" RP/s per filter");
         summary.setText(research.points()+" RP     /     "+String.format(java.util.Locale.ROOT,"%.2f",rate)+" RP per sim second     /     "+(line.sandbox()?"Sandbox":"$"+line.cash)+(line.speed==0?"     PAUSED":""));
         assign.setEnabled(line.pos[1]>=0&&!line.ready&&!line.running&&!line.complete());
@@ -71,19 +72,22 @@ final class ResearchPanel extends JPanel {
         take.setEnabled(research.stored>0&&!line.build.locked()&&line.pos[2]>=0&&!line.complete());
         stock.setText("Shared storage   "+research.stored+" / "+research.capacity()+" batches     •     Clear, undiluted 2 L batches only");
         if(map!=null)map.refresh();
+        if(desk!=null)desk.refresh();
     }
     static void open(App app){
         ResearchPanel p=new ResearchPanel(app.factory);
-        Timer refresh=new Timer(500,e->p.refresh());
+        Timer refresh=new Timer(60,e->{if(p.desk!=null&&p.tabs.getSelectedComponent()==p.desk)p.desk.refresh();});
+        Timer labels=new Timer(400,e->p.refresh());labels.start();
         refresh.start();
-        JTabbedPane tabs=new JTabbedPane();tabs.addTab("Room controls",p);
+        JTabbedPane tabs=p.tabs;tabs.addTab("Room controls",p);
         p.map=new TechMap(p);tabs.addTab("Technology network",p.map);
         JDialog d=new JDialog(SwingUtilities.getWindowAncestor(app),"ChemStrap   /   Research",Dialog.ModalityType.APPLICATION_MODAL);
+        p.desk=new ResearchDesk(p);tabs.addTab("Queue & equipment",p.desk);
         d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(tabs);
         Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         d.setSize(Math.min(1140,screen.width),Math.min(690,screen.height));d.setLocationRelativeTo(app);
         d.getRootPane().registerKeyboardAction(e->d.dispose(),KeyStroke.getKeyStroke("ESCAPE"),WHEN_IN_FOCUSED_WINDOW);
         try{d.setVisible(true);}
-        finally{refresh.stop();app.cancel();app.message=app.factory.label(app.lab);}
+        finally{labels.stop();refresh.stop();app.cancel();app.message=app.factory.label(app.lab);}
     }
 }
