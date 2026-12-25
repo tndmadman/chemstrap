@@ -69,6 +69,7 @@ public class App extends JPanel {
         bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
         bind("R",()->{if(!menu)ResearchPanel.open(this);});
+        bind("P",()->{if(!menu)ResearchPanel.open(this,true);});
         bind("L",()->{if(!menu)factory.manage(this);});
         bind("F5",()->{if(!menu)save();});bind("F9",()->load(slot));
         for(int k=0;k<3;k++){int n=k;bind(""+(k+1),()->{if(!menu)choose(n);});}
@@ -580,7 +581,8 @@ public class App extends JPanel {
             else if(lab.start()){cancel();message="The filter traps grit while dissolved dye passes through."; }
             else message="Insufficient funds for a batch.";
         });
-        button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,270,42,auto,()->{auto=!auto;if(auto&&!lab.build.locked())connect();});
+        button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,146,42,auto,()->{auto=!auto;if(auto&&!lab.build.locked())connect();});
+        button("PLC  [P]",1116,597,118,42,lab.automation.enabled,()->ResearchPanel.open(this,true));
         button("Research",960,656,104,43,lab.assigned,()->ResearchPanel.open(this));
         button("Reset",1070,656,76,43,false,this::reset);
         button("Settings",1153,656,86,43,false,this::settings);

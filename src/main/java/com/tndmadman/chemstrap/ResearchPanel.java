@@ -13,6 +13,14 @@ final class ResearchPanel extends JPanel {
     final JButton assign=new JButton(),store=new JButton("Store 2 L"),take=new JButton("Retrieve 2 L");
     TechMap map;
     ResearchDesk desk;
+    AutomationPanel controller;
+    static int eventColor(String event){
+        if(event.startsWith("Scientific breakthrough"))return Research.ALERT_GOLD;
+        if(event.startsWith("Research complete"))return 0x62b5ff;
+        if(event.startsWith("Warning"))return 0xffad35;
+        if(event.startsWith("Fault"))return 0xff7373;
+        return 0xeceff1;
+    }
     final JTabbedPane tabs=new JTabbedPane();
     final JCheckBox climate;
     final JLabel banner=new JLabel("",SwingConstants.CENTER);
@@ -22,10 +30,25 @@ final class ResearchPanel extends JPanel {
         JPanel window=new JPanel(new BorderLayout());
         JPanel log=new JPanel(new BorderLayout(8,10));
         log.setBorder(new EmptyBorder(14,14,14,14));
-        log.add(new JLabel("Latest 100 breakthroughs and completed projects   /   Newest first"),BorderLayout.NORTH);
+        Color graphite=new Color(0x22272c);
+        log.setBackground(graphite);
+        JLabel title=new JLabel("Latest 100 incidents    /    Newest first");
+        title.setForeground(Color.WHITE);log.add(title,BorderLayout.NORTH);
+        history.setBackground(graphite);
+        history.setCellRenderer(new DefaultListCellRenderer(){
+            public Component getListCellRendererComponent(JList<?> list,Object value,int i,boolean selected,boolean focus){
+                super.getListCellRendererComponent(list,value,i,selected,focus);
+                setText(value.toString());
+                setBackground(new Color(selected?0x41505c:i%2==0?0x30373e:0x272d33));
+                setForeground(new Color(0xeceff1));
+                setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0,7,0,0,new Color(eventColor(value.toString()))),new EmptyBorder(0,12,0,8)));
+                return this;
+            }
+        });
         history.setFixedCellHeight(32);
         history.setFont(new Font("SansSerif",Font.PLAIN,15));
-        log.add(new JScrollPane(history));
+        JScrollPane scroll=new JScrollPane(history);
+        scroll.getViewport().setBackground(graphite);scroll.setBorder(null);log.add(scroll);
         tabs.addTab("Incident log",log);
         banner.setOpaque(true);
         banner.setFont(new Font("SansSerif",Font.BOLD,15));
@@ -101,10 +124,12 @@ final class ResearchPanel extends JPanel {
         store.setEnabled(line.ready&&line.extra==0&&research.stored<research.capacity());
         take.setEnabled(research.stored>0&&!line.build.locked()&&line.pos[2]>=0&&!line.complete());
         stock.setText("Shared storage   "+research.stored+" / "+research.capacity()+" batches     •     Clear, undiluted 2 L batches only");
+        if(controller!=null)controller.refresh();
         if(map!=null)map.refresh();
         if(desk!=null)desk.refresh();
     }
-    static void open(App app){
+    static void open(App app){open(app,false);}
+    static void open(App app,boolean plc){
         ResearchPanel p=new ResearchPanel(app.factory);
         Timer refresh=new Timer(60,e->{if(p.desk!=null&&p.tabs.getSelectedComponent()==p.desk)p.desk.refresh();});
         Timer labels=new Timer(400,e->p.refresh());labels.start();
@@ -113,6 +138,8 @@ final class ResearchPanel extends JPanel {
         p.map=new TechMap(p);tabs.addTab("Technology network",p.map);
         JDialog d=new JDialog(SwingUtilities.getWindowAncestor(app),"ChemStrap   /   Research",Dialog.ModalityType.APPLICATION_MODAL);
         p.desk=new ResearchDesk(p);tabs.addTab("Queue & equipment",p.desk);
+        p.controller=new AutomationPanel(p.line);tabs.addTab("Automation",p.controller);
+        if(plc)tabs.setSelectedComponent(p.controller);
         d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(p.researchWindow());
         Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         d.setSize(Math.min(1140,screen.width),Math.min(690,screen.height));d.setLocationRelativeTo(app);

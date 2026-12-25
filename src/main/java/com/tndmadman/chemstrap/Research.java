@@ -108,7 +108,8 @@ final class Research {
     String alertText(){return "Scientific breakthrough #"+breakthroughs+"    +10 RP";}
     void log(String event){
         if(incidents.size()==LOG_LIMIT)incidents.removeLast();
-        incidents.addFirst(event+"    •    Balance "+points()+" RP");
+        boolean machine=event.startsWith("Warning:")||event.startsWith("Fault:");
+        incidents.addFirst(machine?event:event+"    •    Balance "+points()+" RP");
         revision++;
     }
     void writeLog(DataOutputStream out)throws IOException{
@@ -241,7 +242,9 @@ final class Research {
         l.assigned=!l.assigned;return true;
     }
     boolean store(){
-        Lab l=site.active;
+        return store(site.active);
+    }
+    boolean store(Lab l){
         if(!l.ready||l.extra!=0||stored>=capacity())return false;
         stored++;l.clear();return true;
     }

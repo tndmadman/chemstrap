@@ -7,6 +7,7 @@ import java.util.*;
 final class Lab {
     static final String[] TOOLS={"Feed tank","Filter","Receiver"};
     static final int[] SPEED={0,1,2,5,10};
+    final Automation automation=new Automation();
     final Construction build=new Construction(this);
     final int[] pos={-1,-1,-1};
     final boolean[] linked=new boolean[2];

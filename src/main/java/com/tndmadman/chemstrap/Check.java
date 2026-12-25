@@ -74,6 +74,51 @@ public final class Check {
         },false));
         check(b.snapshot().equals(before));
     }
+    static void automation(Path dir)throws Exception{
+        App app=new App();app.setSize(1280,800);app.begin("Career",20);
+        Path legacy=dir.resolve("version6.dat");
+        try(var out=new java.io.DataOutputStream(Files.newOutputStream(legacy))){
+            var r=app.factory.research;
+            out.writeUTF("ChemStrap-Factory-6");out.writeLong(0);r.write(out);r.writeQueue(out);r.writeLog(out);
+            out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeUTF("GARAGE");
+            out.writeInt(32);out.writeInt(32);out.writeBoolean(false);out.writeUTF("NONE");out.writeInt(1);
+            out.writeBoolean(true);out.writeBoolean(false);out.writeInt(0);app.lab.write(out);
+        }
+        Factory old=Factory.load(legacy);Files.delete(legacy);
+        check(!old.active.automation.enabled&&old.active.cash==20);
+
+        Factory f=app.factory;Lab first=f.active;
+        AutomationPanel editor=new AutomationPanel(first);
+        check(!first.automation.enabled);
+        editor.enabled.doClick(0);f.tick();f.tick();
+        check(f.research.incidents.size()==1&&first.automation.status.startsWith("Fault"));
+        app.click(32);app.click(34);app.click(37);
+        Lab second=f.addLine();app.showLine(f);
+        app.click(96);app.click(98);app.click(101);
+        second.automation.enabled=true;second.speed=0;f.tick();
+        check(!first.running&&!second.running);
+        second.speed=1;f.tick();f.tick();
+        check(first.running&&!second.running&&second.cash==0&&f.research.incidents.size()==2);
+        check(second.automation.status.startsWith("Warning"));
+        second.automation.enabled=false;
+        for(int i=0;i<158;i++)f.tick();
+        check(first.ready&&first.sold==0);f.tick();check(first.sold==1&&second.cash==120);
+        for(int i=0;i<3;i++)first.automation.rules.add(Automation.CYCLE.get(i));
+        Path p=dir.resolve("automation.dat");f.save(p);f=Factory.load(p);Files.delete(p);
+        first=f.room().lines.get(0);second=f.active;
+        check(first.automation.enabled&&first.automation.rules.size()==6&&!second.automation.enabled);
+        for(int i=0;i<484;i++)f.tick();
+        check(first.sold==4&&second.cash==450);
+        editor=new AutomationPanel(first);editor.edit("Reset cycle");
+        check(!first.automation.enabled&&first.automation.rules.size()==3);
+        editor.action.setSelectedItem(Automation.Action.HOLD);editor.edit("Replace");
+        editor.enabled.doClick(0);f.tick();check(!first.running);
+        editor.refresh();editor.setSize(1020,510);layout(editor);
+        var image=new BufferedImage(1020,510,BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();editor.printAll(g);g.dispose();
+        ImageIO.write(image,"png",Path.of("build/automation.png").toFile());
+        check(ResearchPanel.eventColor("Fault")==0xff7373&&ResearchPanel.eventColor("Warning")==0xffad35);
+    }
     static void incidents(Path dir)throws Exception{
         App app=new App();app.setSize(1280,800);app.begin("Career",1000);
         Research r=app.factory.research;
@@ -310,7 +355,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                automation(dir);incidents(dir);projects(dir);network(a,dir);specialization(a,dir);parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -374,7 +419,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: automation, queue, equipment, breakthroughs, status, 500 unlocks, research, storage, room bonuses, room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }
