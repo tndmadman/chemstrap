@@ -36,7 +36,7 @@ final class Lab {
     void auto(){for(int i=0;i<2;i++) linked[i]=pos[i]>=0 && pos[i+1]>=0;}
     int at(int cell){return build.at(cell);}
     boolean place(int tool,int cell){
-        if(running||ready||cell<0||cell>=80||at(cell)>=0)return false;
+        if(running||ready||cell<0||cell>=Construction.CELLS||at(cell)>=0)return false;
         pos[tool]=cell;
         if(tool!=2)linked[0]=false;
         if(tool!=0)linked[1]=false;
@@ -64,21 +64,31 @@ final class Lab {
         Files.createDirectories(p.getParent());
         Path temp=Files.createTempFile(p.getParent(),"lab",".tmp");
         try(DataOutputStream d=new DataOutputStream(Files.newOutputStream(temp))){
-            d.writeUTF("ChemStrap-4");d.writeUTF(mode);
+            write(d);
+        }
+        backup(p,temp);
+    }
+    static void backup(Path p,Path temp)throws IOException{
+        if(Files.exists(p))Files.copy(p,Path.of(p+".bak"),StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temp,p,StandardCopyOption.REPLACE_EXISTING);
+    }
+    void write(DataOutputStream d)throws IOException{
+            d.writeUTF("ChemStrap-5");d.writeUTF(mode);
             for(int n:pos)d.writeInt(n);
             for(boolean b:linked)d.writeBoolean(b);
             for(int n:new int[]{cash,sold,grit,ticks,speed,extra})d.writeInt(n);
             d.writeBoolean(running);d.writeBoolean(ready);
             for(int i=0;i<2;i++){d.writeUTF(pipes[i].name());d.writeInt(tint[i]);}
             d.writeUTF(wall.name());d.writeInt(wallColor);build.write(d);
-        }
-        if(Files.exists(p))Files.copy(p,Path.of(p+".bak"),StandardCopyOption.REPLACE_EXISTING);
-        Files.move(temp,p,StandardCopyOption.REPLACE_EXISTING);
     }
     static Lab load(Path p)throws IOException{
         try(DataInputStream d=new DataInputStream(Files.newInputStream(p))){
-            String version=d.readUTF();
-            if(!"ChemStrap-1".equals(version)&&!"ChemStrap-2".equals(version)&&!"ChemStrap-3".equals(version)&&!"ChemStrap-4".equals(version))throw new IOException("Unknown save version");
+            return read(d,d.readUTF());
+        }
+    }
+    static Lab read(DataInputStream d,String version)throws IOException{
+
+            if(!"ChemStrap-1".equals(version)&&!"ChemStrap-2".equals(version)&&!"ChemStrap-3".equals(version)&&!"ChemStrap-4".equals(version)&&!"ChemStrap-5".equals(version))throw new IOException("Unknown save version");
             Lab l=new Lab(d.readUTF(),0);
             for(int i=0;i<3;i++)l.pos[i]=d.readInt();
             for(int i=0;i<2;i++)l.linked[i]=d.readBoolean();
@@ -91,7 +101,7 @@ final class Lab {
                 l.tint[i]=d.readInt();
                 if(l.tint[i]<-1||l.tint[i]>0xffffff)throw new IOException("Invalid pipe color");
             }
-            if(version.equals("ChemStrap-3")||version.equals("ChemStrap-4")){
+            if(version.equals("ChemStrap-3")||version.equals("ChemStrap-4")||version.equals("ChemStrap-5")){
                 try{l.wall=Wall.valueOf(d.readUTF());}
                 catch(IllegalArgumentException ex){throw new IOException("Invalid wall finish",ex);}
                 l.wallColor=d.readInt();
@@ -99,15 +109,15 @@ final class Lab {
             }
             if(l.speed<0||l.speed>=5||l.ticks<0||l.ticks>160||l.sold<0||l.extra<0||l.extra>1)
                 throw new IOException("Invalid save data");
-            for(int n:l.pos)if(n< -1||n>=80)throw new IOException("Invalid placement");
-            if(version.equals("ChemStrap-4"))l.build.read(d);
+            for(int n:l.pos)if(n< -1||n>=Construction.CELLS)throw new IOException("Invalid placement");
+            if(version.equals("ChemStrap-4")||version.equals("ChemStrap-5"))l.build.read(d);
             else{
                 for(int i=0;i<3;i++)if(l.pos[i]>=0)l.build.heights[i]=1;
                 if(!l.build.valid())l.build.layers[1]=Construction.Layer.SHALLOW;
                 if(!l.build.valid())l.build.layers[0]=Construction.Layer.DEEP;
             }
+            if(!version.equals("ChemStrap-5"))l.build.migrate();
             if(!l.build.valid())throw new IOException("Invalid layout or blocked route");
             return l;
-        }
     }
 }

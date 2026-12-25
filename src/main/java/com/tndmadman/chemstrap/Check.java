@@ -42,19 +42,20 @@ public final class Check {
         }
     }
     static void construction(App a,Path dir)throws Exception{
-        a.begin("Career",400);a.click(73);check(a.lab.pos[0]==-1);
-        a.click(20);a.click(30);check(a.lab.pos[1]==-1);
+        a.begin("Career",400);a.click(1023);check(a.lab.pos[0]==-1);
+        a.click(20);a.click(52);check(a.lab.pos[1]==-1);
         a.click(25);a.click(28);check(a.lab.connected());
         Construction b=a.lab.build;
-        a.editTool(4);a.click(30);a.click(25);a.editTool(7);a.editTool(6);
-        a.click(48);check(b.size()==3);
-        a.click(51);check(b.size()==5&&b.at(61)==3);
+        a.editTool(4);a.click(52);a.click(25);a.editTool(7);a.editTool(6);
+        a.click(62);check(b.size()==3);
+        a.click(51);check(b.size()==5&&b.at(83)==3);
         a.editTool(4);a.click(51);a.click(56);a.editTool(5);a.click(52);
-        check(b.at(52)==3&&b.at(57)==4);
-        a.editTool(8);check(b.at(51)==3);a.editTool(9);check(b.at(52)==3);
-        a.editTool(4);a.click(57);a.editTool(10);check(a.lab.pos[1]==57);
+        check(b.at(52)==0&&b.at(51)==3);a.click(84);
+        check(b.at(84)==3&&b.at(89)==4);
+        a.editTool(8);check(b.at(51)==3);a.editTool(9);check(b.at(84)==3);
+        a.editTool(4);a.click(89);a.editTool(10);check(a.lab.pos[1]==89);
         a.editTool(8);check(a.lab.pos[1]==25);
-        a.editTool(4);a.click(57);a.editTool(5);a.click(22);
+        a.editTool(4);a.click(89);a.editTool(5);a.click(22);
         check(b.at(22)==4&&b.routes()[0].length>6);
         check(b.edit(()->b.layers[0]=Construction.Layer.DEEP,false));
         check(b.routes()[0].length==6);
@@ -64,14 +65,59 @@ public final class Check {
         Lab saved=Lab.load(file);Files.delete(file);
         check(saved.build.size()==5&&saved.build.layers[0]==Construction.Layer.DEEP);
         check(saved.start()&&!saved.build.history(true));
-        a.editTool(4);a.click(22);a.click(52);a.editTool(11);check(b.size()==3);
+        a.editTool(4);a.click(22);a.click(84);a.editTool(11);check(b.size()==3);
         a.editTool(8);check(b.size()==5);
         var before=b.snapshot();
         check(!b.edit(()->{
             b.layers[0]=Construction.Layer.SURFACE;
-            for(int row=0;row<8;row++)b.copies.add(new Construction.Unit(1,row*10+3,1));
+            for(int row=0;row<32;row++)b.copies.add(new Construction.Unit(1,row*32+23,1));
         },false));
         check(b.snapshot().equals(before));
+    }
+    static void parallel(App a,Path dir)throws Exception{
+        a.begin("Career",1000);
+        Factory f=a.factory;
+        a.click(460);a.click(464);a.click(467);Lab first=a.lab;
+        check(first.start());
+        f.addLine();a.showLine(f);
+        a.click(460);check(a.lab.pos[0]<0);
+        a.click(556);a.click(560);a.click(563);check(a.lab.start());
+        a.zoom=3;
+        for(int i=0;i<40;i++)a.tick();
+        check(first.ticks==40&&a.lab.ticks==40&&a.lab.cash==960);
+        render(a,"parallel");
+        check(f.buy(false));a.showLine(f);check(a.lab.cash==710&&f.room().number==2);
+        check(f.buy(true));a.showLine(f);check(a.lab.cash==210&&f.room().floor==2);
+        check(!f.buy(false)&&f.rooms.size()==3&&a.lab.cash==210);
+        a.pause();a.tick();check(first.ticks==40);a.pause();
+        Path p=dir.resolve("site.dat");f.save(p);
+        a.showLine(Factory.load(p));Files.delete(p);check(a.factory.rooms.size()==3&&a.factory.room().floor==2);
+        for(int i=0;i<120;i++)a.tick();
+        check(a.factory.ready()==2);
+        for(Lab l:a.factory.rooms.get(0).lines){a.factory.focus(l);check(l.ship());}
+        check(a.factory.active.cash==450&&a.factory.ready()==0);
+        Factory free=new Factory(new Lab("Sandbox",0));
+        check(free.buy(true)&&free.buy(false)&&free.active.cash==0);
+        Factory stress=new Factory(new Lab("Sandbox",0));
+        for(int k=0;k<120;k++){
+            Lab line=k==0?stress.active:stress.addLine();
+            int cell=(k/10)*64+(k%10)*3;
+            for(int i=0;i<3;i++)check(line.place(i,cell+i));
+            line.auto();check(line.start());
+        }
+        check(stress.room().plan(true));
+        stress.active.speed=4;
+        for(int k=0;k<16;k++)stress.tick();
+        check(stress.ready()==120);
+        stress.save(p);check(Factory.load(p).ready()==120);Files.delete(p);
+        Lab legacy=new Lab("Career",650);
+        legacy.place(0,32);legacy.place(1,34);legacy.place(2,37);legacy.auto();
+        legacy.build.copies.add(new Construction.Unit(1,79,1));
+        legacy.save(p);
+        byte[] old=Files.readAllBytes(p);old[12]='4';Files.write(p,old);
+        Lab upgraded=Factory.load(p).active;
+        check(upgraded.pos[0]==493&&upgraded.at(525)==0&&upgraded.at(19*32+20)==3);
+        Files.delete(p);
     }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
@@ -84,7 +130,7 @@ public final class Check {
                 Files.writeString(dir.resolve("invalid.properties"),"name=Missing");
                 Files.writeString(dir.resolve("good.properties"),"name=Test\nnote=OK");
                 Catalog c=new Catalog();c.mods(dir);check(c.rows.size()==137&&c.packs.size()==2);
-                construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
+                parallel(a,dir);construction(a,dir);a.begin("Campaign",500);check(!a.lab.start());a.click(32);a.click(32);check(a.lab.pos[1]==-1);a.click(34);a.click(37);
                 check(a.lab.start());a.lab.speed=0;a.tick();check(a.lab.ticks==0);a.lab.speed=1;
                 for(int j=0;j<90;j++)a.tick();
                 a.lab.pipes[0]=Lab.Pipe.COPPER;
@@ -92,10 +138,10 @@ public final class Check {
                 a.lab.tint[1]=0x46c878;
                 for(double z:new double[]{1,1.6,3}){
                     a.zoom=z;
-                    for(int i=0;i<80;i++){
-                        a.dx=-(i%10*80-360)*(z-1)*.79;a.dy=-(i/10*80-280)*(z-1)*.79;
-                        a.mx=(int)Math.round(476+(i%10*80-360)*.79);
-                        a.my=(int)Math.round(430+(i/10*80-280)*.79);
+                    for(int i=0;i<1024;i++){
+                        a.dx=-(i%32*80-1240)*(z-1)*App.SCALE;a.dy=-(i/32*80-1240)*(z-1)*App.SCALE;
+                        a.mx=(int)Math.round(476+(i%32*80-1240)*App.SCALE);
+                        a.my=(int)Math.round(430+(i/32*80-1240)*App.SCALE);
                         check(a.cell()==i);
                     }
                 }
@@ -111,7 +157,7 @@ public final class Check {
                 check(Instruments.lit(Instruments.State.FAULT,15));
                 a.lab.linked[0]=false;check(Instruments.state(a.lab,1)==Instruments.State.FAULT);
                 a.lab.linked[0]=true;a.pause();a.cancel();
-                a.lab.wall=Lab.Wall.Brick;a.lab.wallColor=0x829473;Path p=dir.resolve("slot.dat");a.lab.save(p);a.lab=Lab.load(p);
+                a.lab.wall=Lab.Wall.Brick;a.lab.wallColor=0x829473;Path p=dir.resolve("slot.dat");a.lab.save(p);a.showLine(new Factory(Lab.load(p)));
                 check(a.lab.wall==Lab.Wall.Brick&&a.lab.wallColor==0x829473);
                 check(a.lab.pipes[0]==Lab.Pipe.COPPER&&a.lab.tint[0]==-1);
                 check(a.lab.pipes[1]==Lab.Pipe.PVC&&a.lab.tint[1]==0x46c878);
@@ -148,7 +194,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

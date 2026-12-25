@@ -6,23 +6,25 @@ Download and extract this branch or clone the repository. Install a JDK 17 or la
 
 Choose **Campaign**. Click three empty floor tiles in order to place the feed tank, filter and receiver. Auto-link connects the stages. For manual connections, switch it off before placement and select each pair in Link ports mode. Press Start filtration, then Deliver batch. Complete three deliveries to finish. Career continues with dilution orders. Sandbox uses the same practice line without money limits.
 
+- Press **L** or click **Lines** in the header to open the production manager. Select a line and choose Open, Add line, Buy room or New floor. A room is 32 × 32 tiles. Provisional prices are $250 for a room and $500 for a floor including its first room. Sandbox expansion is free.
+- Place equipment for each new line and start its batch individually. Lines run concurrently across rooms and floors with a shared balance and clock. Each line tracks its own orders and needs manual delivery. There is no fixed line-count limit. Available floor area, routes and machine performance constrain capacity. The manager lists each line's status. Inspect another line's machine to switch lines.
 - New labs use 1×2 feed tanks and receivers and 1×1 filters. Placement outlines are green for valid and red for blocked. Select or Shift-click multiple machines to mark them blue. Press M or Move and click the destination of the group's upper-left corner. Escape cancels.
-- Ctrl+C copies selected equipment, Ctrl+V enters paste mode. Click to place spares marked S. Select one spare and press A to swap it into the active line. Delete removes selected spares. One batch line operates at a time. Ctrl+Z and Ctrl+Y undo and redo up to 100 layout edits in this session. Finish and deliver the batch before editing.
+- Ctrl+C copies selected equipment, Ctrl+V enters paste mode. Click to place spares marked S. Select one spare and press A to swap it into the active line. Delete removes selected spares. Use Add line for another independent production line. Ctrl+Z and Ctrl+Y undo and redo up to 100 layout edits in this session. Finish and deliver the batch before editing.
 - **Pipes / levels** sets elevation separately for each connection. Above-ground routing avoids other machines. Underground levels 1 and 2 pass beneath machines, displayed at different opacities. The router searches within the chosen layer, prevents same-layer overlap away from shared ports and rejects blocked edits.
 - Open **Reference** or **Browse encyclopedia**. Search the periodic table by name, symbol or atomic number and filter by textbook family. Use **All materials** for compounds and mods. Try H2O, CO2, copper and oxygen. Drag molecular models to rotate. Escape closes the encyclopedia.
 - Each element has a property table, family explanation and online Royal Society of Chemistry link. Additional offline content is selective. Seven sample illustrations and nine molecule models are schematic. Water and carbon dioxide have qualitative phase diagrams. Only compressed oxygen has example hazard pictograms. Missing data does not imply safety. Use the actual product SDS for hazards.
 - References: [CIAAW abridged atomic weights](https://ciaaw.org/abridged-atomic-weights.htm) (central values only, no mass number substituted for missing standard weights), [RSC](https://periodic-table.rsc.org/), [NIST CO2](https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Mask=8004), [OpenStax phase changes](https://openstax.org/books/college-physics/pages/13-5-phase-changes), [OSHA pictograms](https://www.osha.gov/hazcom/pictograms).
 - Select **Inspect**, then click a placed machine. The panel includes a serial plate, graduated glass or a rotating filter, an amber reference vial, a pause switch and a **Lamp test**. Running is blue, idle white, warning orange and fault red. The five-second test previews critical flashing red. Critical incidents are not simulated yet. Pressure and temperature instruments are illustrative and glass optics are stylized.
-- Open **Wall finishes** above the garage. Choose a color and painted, ceramic, steel, concrete or brick finish. Confirm and save the game to keep it. Save format 4 loads versions 1–3, keeping existing machines at their original single-tile size.
-- The room simulates warm 3000 K lighting visually. Outlets and cables, drains, ventilation, workbench and cabinets, windows and doors, gauges, safety signs and overhead lights are scenery outside the 80 playable cells. The lighting overlay leaves chemical samples unchanged.
+- Open **Wall finishes** above the garage. Choose a color and painted, ceramic, steel, concrete or brick finish. Confirm and save the game to keep it. The factory save format loads standalone saves from versions 1–4 and centers old layouts while preserving footprints.
+- The room simulates warm 3000 K lighting visually. Outlets and cables, drains, ventilation, workbench and cabinets, windows and doors, gauges, safety signs and overhead lights are scenery outside the 1,024 playable cells. The lighting overlay leaves chemical samples unchanged.
 - Use **Pipes / levels** in the bottom toolbar to set stainless steel, copper, white PVC or glass separately for each connection. Click Color to apply a tint or Natural finish to reset it. Finishes are cosmetic. Old saves default to steel. Save in the updated version to retain changes. Older builds cannot read the new save format.
 - Wheel zooms into the garage. Middle drag pans. Keys 1–3 select machines. Right click cancels. Space pauses. Use Menu → Continue to resume.
 - Save and Load game use three slots under `~/.chemstrap`. F5 overwrites the active slot (initially 1), F9 reloads it. One previous copy is kept as .bak. Save before closing or starting another game.
 - Reference opens a searchable index of all 118 elements by name, symbol and atomic number plus starter materials. See [IUPAC](https://iupac.org/what-we-do/periodic-table-of-elements/). The blue training dye is fictional. This first model tracks a fixed order, not general chemical reactions.
 - For a catalog mod, copy `mods/example.properties` to a unique filename and edit its UTF-8 name, formula and note. Restart and check Mod manager. Run from the repository root for external packs.
-- Run `run-chemstrap.bat --check` for headless checks and two screen renders under build. The developer panel currently reports simulation state.
+- Run `run-chemstrap.bat --check` for headless checks and screen renders under build. The developer panel currently reports simulation state.
 
-The design below describes the target game. The current build uses Java2D prototype art, a single garage, simplified order accounting and manual saves. Regional simulation, research, advanced chemistry, sound, full mod tools and additional settings are future work.
+The design below describes the target game. The current build uses Java2D prototype art, a multi-floor facility, simplified order accounting and manual saves. Regional simulation, research, advanced chemistry, sound, full mod tools and additional settings are future work.
 ## Game design and development plan
 
 ChemStrap is a single-player, top-down 2D chemistry game. The player manages a laboratory from above, solves experiments, automates successful processes, and runs a business. The visual direction is realistic illustrated 2D. Content mods are part of the first playable build.
@@ -36,7 +38,9 @@ Use laboratory white (#ECEFF1) and industrial green (#46C878) for industrial con
 | Construction | Place equipment on a grid. |
 | Connections | Route pipes, pumps and valves manually or use automatic connections. |
 | Chemistry | Simulate temperature, pressure, concentration, purity, pH, solubility, electrical conductivity, states of matter and conservation of mass. |
-| Starting location | Garage laboratory |
+| Starting location | 32 × 32 garage laboratory |
+| Production | Concurrent lines without a hardcoded count limit |
+| Expansion | Purchase complete rooms and add floors |
 | Economy | Configurable fixed prices, dynamic supply and demand, and customer contracts with competitive bidding |
 | Failures | Simulate accidents, spills, contamination and financial consequences. |
 | Research | Unlock technology through a technology tree. |

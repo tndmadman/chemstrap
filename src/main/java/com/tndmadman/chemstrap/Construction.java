@@ -4,6 +4,13 @@ import java.io.*;
 import java.util.*;
 
 final class Construction {
+    static final int SIDE=32, CELLS=SIDE*SIDE;
+    Factory.Room room;
+    boolean[] occupied;
+    boolean[][] taken;
+    int[][] routed;
+    boolean canBuild(){return room==null?valid():room.plan(false);}
+    void commit(){if(room!=null)room.plan(true);}
     enum Layer {
         SURFACE("Above ground"), SHALLOW("Underground 1"), DEEP("Underground 2");
         final String label;
@@ -11,7 +18,7 @@ final class Construction {
         public String toString(){return label;}
     }
     record Unit(int type,int cell,int height) {
-        boolean covers(int c){return cell>=0&&(cell==c||height==2&&cell+10==c);}
+        boolean covers(int c){return cell>=0&&(cell==c||height==2&&cell+SIDE==c);}
     }
     record Layout(List<Unit> units,boolean first,boolean second,Layer a,Layer b){}
     final Lab lab;
@@ -42,14 +49,14 @@ final class Construction {
         lab.linked[0]=s.first;lab.linked[1]=s.second;layers[0]=s.a;layers[1]=s.b;
     }
     boolean valid(){
-        boolean[] used=new boolean[80];
+        boolean[] used=new boolean[CELLS];
         for(int i=0;i<size();i++){
             Unit u=unit(i);
-            if(u.type<0||u.type>2||u.height<1||u.height>2||u.cell< -1||u.cell>=80)return false;
+            if(u.type<0||u.type>2||u.height<1||u.height>2||u.cell< -1||u.cell>=CELLS)return false;
             if(u.cell<0){if(i>=3)return false;continue;}
             for(int j=0;j<u.height;j++){
-                int cell=u.cell+10*j;
-                if(cell>=80||used[cell])return false;
+                int cell=u.cell+SIDE*j;
+                if(cell>=CELLS||used[cell])return false;
                 used[cell]=true;
             }
         }
@@ -59,7 +66,7 @@ final class Construction {
     int[] path(int edge,boolean[] reserved){
         int start=lab.pos[edge],end=lab.pos[edge+1];
         if(start<0||end<0)return null;
-        int[] prev=new int[80],queue=new int[80];
+        int[] prev=new int[CELLS],queue=new int[CELLS];
         Arrays.fill(prev,-1);prev[start]=start;queue[0]=start;
         int head=0,tail=1;
         while(head<tail){
@@ -71,9 +78,9 @@ final class Construction {
                 for(int i=len-1;i>=0;i--){result[i]=c;c=prev[c];}
                 return result;
             }
-            for(int next:new int[]{c+1,c-1,c+10,c-10}){
-                if(next<0||next>=80||prev[next]>=0||Math.abs(c%10-next%10)>1)continue;
-                if(next!=end&&(reserved[next]||layers[edge]==Layer.SURFACE&&at(next)>=0))continue;
+            for(int next:new int[]{c+1,c-1,c+SIDE,c-SIDE}){
+                if(next<0||next>=CELLS||prev[next]>=0||Math.abs(c%SIDE-next%SIDE)>1)continue;
+                if(next!=end&&(reserved[next]||taken!=null&&taken[layers[edge].ordinal()][next]||layers[edge]==Layer.SURFACE&&(occupied==null?at(next)>=0:occupied[next])))continue;
                 prev[next]=c;queue[tail++]=next;
             }
         }
@@ -81,7 +88,7 @@ final class Construction {
     }
     int[][] routes(){
         for(int first=0;first<2;first++){
-            boolean[] used=new boolean[80];int[][] result=new int[2][];
+            boolean[] used=new boolean[CELLS];int[][] result=new int[2][];
             boolean ok=true;
             for(int e:new int[]{first,1-first})if(lab.linked[e]){
                 if(layers[0]==layers[1]&&lab.linked[0]&&lab.linked[1])used[e==0?lab.pos[2]:lab.pos[0]]=true;
@@ -99,9 +106,9 @@ final class Construction {
         Layout before=snapshot();
         try{
             action.run();
-            boolean ok=valid();if(!ok||preview){apply(before);return ok;}
+            boolean ok=canBuild();if(!ok||preview){apply(before);return ok;}
             if(!before.equals(snapshot())){
-                undo.push(before);if(undo.size()>100)undo.removeLast();redo.clear();
+                commit();undo.push(before);if(undo.size()>100)undo.removeLast();redo.clear();
             }
             return true;
         }catch(RuntimeException ex){apply(before);throw ex;}
@@ -109,7 +116,9 @@ final class Construction {
     boolean history(boolean back){
         var from=back?undo:redo;var to=back?redo:undo;
         if(locked()||from.isEmpty())return false;
-        to.push(snapshot());apply(from.pop());selected.clear();return true;
+        Layout current=snapshot();apply(from.peek());
+        if(!canBuild()){apply(current);return false;}
+        commit();to.push(current);from.pop();selected.clear();return true;
     }
     List<Unit> selection(){
         ArrayList<Unit> group=new ArrayList<>();
@@ -118,14 +127,14 @@ final class Construction {
     }
     boolean transfer(int cell,boolean paste,boolean preview){
         List<Unit> group=paste?clipboard:selection();
-        if(group.isEmpty()||cell<0||cell>=80)return false;
-        int x=9,y=7;
-        for(Unit u:group){x=Math.min(x,u.cell%10);y=Math.min(y,u.cell/10);}
+        if(group.isEmpty()||cell<0||cell>=CELLS)return false;
+        int x=SIDE-1,y=SIDE-1;
+        for(Unit u:group){x=Math.min(x,u.cell%SIDE);y=Math.min(y,u.cell/SIDE);}
         ArrayList<Unit> shifted=new ArrayList<>();
         for(Unit u:group){
-            int col=u.cell%10-x+cell%10,row=u.cell/10-y+cell/10;
-            if(col>=10||row>=8)return false;
-            shifted.add(new Unit(u.type,row*10+col,u.height));
+            int col=u.cell%SIDE-x+cell%SIDE,row=u.cell/SIDE-y+cell/SIDE;
+            if(col>=SIDE||row>=SIDE)return false;
+            shifted.add(new Unit(u.type,row*SIDE+col,u.height));
         }
         return edit(()->{
             if(paste)copies.addAll(shifted);
@@ -145,6 +154,16 @@ final class Construction {
             lab.pos[t]=next.cell;heights[t]=next.height;
         },false);
     }
+    static int upgrade(int c)throws IOException{
+        if(c< -1||c>=80)throw new IOException("Invalid old tile");
+        return c<0?-1:(c/10+12)*SIDE+c%10+11;
+    }
+    void migrate()throws IOException{
+        for(int i=0;i<3;i++)lab.pos[i]=upgrade(lab.pos[i]);
+        for(int i=0;i<copies.size();i++){
+            Unit u=copies.get(i);copies.set(i,new Unit(u.type,upgrade(u.cell),u.height));
+        }
+    }
     void write(DataOutputStream out)throws IOException{
         for(int h:heights)out.writeByte(h);
         for(Layer layer:layers)out.writeUTF(layer.name());
@@ -155,7 +174,7 @@ final class Construction {
         for(int i=0;i<3;i++)heights[i]=in.readByte();
         try{for(int i=0;i<2;i++)layers[i]=Layer.valueOf(in.readUTF());}
         catch(IllegalArgumentException e){throw new IOException("Invalid elevation",e);}
-        int count=in.readInt();if(count<0||count>80)throw new IOException("Invalid equipment count");
+        int count=in.readInt();if(count<0||count>CELLS)throw new IOException("Invalid equipment count");
         for(int i=0;i<count;i++)copies.add(new Unit(in.readInt(),in.readInt(),in.readInt()));
     }
 }
