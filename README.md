@@ -35,6 +35,9 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Material appearance | Match real-world colors of gases, liquids, solutions, metals and other solids under the conditions shown. |
 | Audio | Industrial ambience, individual equipment sounds, fluid and pump sounds, warning alarms and environmental sounds. No background music in the current scope. |
 | Camera | Smooth continuous zoom from detailed equipment close-ups through the facility to the regional map |
+| Measurements | SI and US customary units, scientific notation, automatic conversion and configurable measurement preferences |
+| Calculations | Molar mass, mass and volume balances, density, concentration, energy balance, phase transitions, chemical equation balancing, solubility and saturation |
+| Scientific information | Beginner descriptions, detailed scientific explanations, interactive graphs and charts, live calculations, and a switch between basic and advanced views |
 
 ## Proposed implementation
 
@@ -76,6 +79,14 @@ The first accepted sample saves the player's settings as a production preset. Pl
 - Campaign uses authored scenarios with constraints, optional hints, and replayable objectives. The first scenario teaches separation. Later scenarios introduce concentration, phase changes, and recycling.
 
 All modes use the same simulation and content definitions.
+
+## Proposed scientific interface
+
+Keep one internal set of SI values. Convert inputs once and round only for display. Allow unit preferences and scientific notation to change independently. Show units beside every measurement and on chart axes.
+
+Use one simulation snapshot for both views. Basic view explains the result in plain language. Advanced view shows the formula, substituted values, units and assumptions. Keep the same batch and time range selected when switching views. Let players inspect points on a graph to see the calculation for that moment.
+
+For example, select a tank to see how much room remains. Switch to advanced view to inspect mass, density and occupied volume. Recalculate volume when density changes instead of assuming that mixture volumes always add.
 
 ## Presentation and controls
 
@@ -129,4 +140,6 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 13. Interface. Open each of the nine panels or overlays. Follow an incident to a machine, compare flow with its live graph and verify that the financial dashboard reflects its operating costs.
 14. Visual fidelity. Review all nine effects. Compare reference scenes for a gas, a solution at different concentrations, a metal and a precipitate against their documented appearances. Confirm that disabling overlays removes all artificial flow colors. Check the reference record for every real material before release.
 15. Camera and audio. Zoom continuously from one machine to the regional map and back. Verify selection, labels and all five audio categories during the transition. Confirm that muted audio leaves visual alerts available.
-16. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+16. Measurements. Test round trips between SI and US customary units, including temperature offsets. Toggle scientific notation and reload saved preferences. Confirm that changing display settings leaves the underlying simulation unchanged.
+17. Scientific views. Check all eight calculation categories against known examples. Compare basic and advanced results for the same batch and timestamp. Confirm that graph points match live readings recorded at that time.
+18. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
