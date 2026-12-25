@@ -48,7 +48,7 @@ final class Power {
         return watts;
     }
     int demand(Factory.Room r){
-        int watts=r.station.efficiency*125+r.gas.watts()+r.stock.watts()+r.separation.watts();
+        int watts=r.station.efficiency*125+r.gas.watts()+r.stock.watts()+r.separation.watts()+r.reactions.watts();
         for(Lab line:r.lines)watts+=load(line);
         return watts;
     }
