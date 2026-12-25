@@ -1,4 +1,18 @@
 # ChemStrap
+
+## Play the garage foundation (0.1)
+
+Download and extract this branch or clone the repository. Install a JDK 17 or later with java and javac on PATH. On Windows, double-click **run-chemstrap.bat**. No Gradle installation is needed for this route. With Gradle installed, use `gradle run`, `gradle check` or `gradle jar`.
+
+Choose **Campaign**. Click three empty floor tiles in order to place the feed tank, filter and receiver. Auto-link connects the stages. For manual connections, switch it off before placement and select each pair in Link ports mode. Press Start filtration, then Deliver batch. Complete three deliveries to finish. Career continues with dilution orders. Sandbox uses the same practice line without money limits.
+
+- Wheel zooms into the garage. Middle drag pans. Keys 1–3 select machines. Right click cancels. Space pauses. Use Menu → Continue to resume.
+- Save and Load game use three slots under `~/.chemstrap`. F5 overwrites the active slot (initially 1), F9 reloads it. One previous copy is kept as .bak. Save before closing or starting another game.
+- Reference opens a searchable index of all 118 elements by name, symbol and atomic number plus starter materials. See [IUPAC](https://iupac.org/what-we-do/periodic-table-of-elements/). The blue training dye is fictional. This first model tracks a fixed order, not general chemical reactions.
+- For a catalog mod, copy `mods/example.properties` to a unique filename and edit its UTF-8 name, formula and note. Restart and check Mod manager. Run from the repository root for external packs.
+- Run `run-chemstrap.bat --check` for headless checks and two screen renders under build. The developer panel currently reports simulation state.
+
+The design below describes the target game. The current build uses Java2D prototype art, a single garage, simplified order accounting and manual saves. Regional simulation, research, advanced chemistry, sound, full mod tools and additional settings are future work.
 ## Game design and development plan
 
 ChemStrap is a single-player, top-down 2D chemistry game. The player manages a laboratory from above, solves experiments, automates successful processes, and runs a business. The visual direction is realistic illustrated 2D. Content mods are part of the first playable build.
@@ -41,6 +55,9 @@ ChemStrap is a single-player, top-down 2D chemistry game. The player manages a l
 | Saves and blueprints | Manual saves, configurable autosaves, multiple save slots, automatic backup rotation, quick save and quick load, and saving and sharing equipment blueprints |
 | Graphics settings | Windowed, borderless fullscreen and exclusive fullscreen modes, adjustable resolution and UI scaling, configurable FPS limit, individual visual effect toggles and graphics quality presets |
 | Developer and sandbox tools | Unlimited money and instant research toggles, material and equipment spawning menus, a toggle to disable equipment failures, simulation performance monitor, debug console and simulation event logs |
+| Main menu | Continue, New career, Campaign, Sandbox, Load game, Mod manager, Settings, Developer tools and Credits |
+| Initial encyclopedia | All 118 elements, common compounds, industrial materials, minerals and ores |
+| Development order | Playable foundation first |
 
 ## Proposed implementation
 
@@ -157,3 +174,4 @@ Ship an example pack that adds a dye and a customer order without Java edits. Va
 19. Graphics. Test all three window modes where supported, resolution rollback, UI scaling, FPS limits, presets and individual effects. Verify settings after restart.
 20. Sandbox. Exercise all eight tools. Confirm that overrides stay with the correct save and that spawned objects appear in the event log. Compare simulation performance at 1× and 10×.
 21. Release checks. Test Windows launch from a folder with spaces, packaged resources, missing mods, backup recovery, and a long automated production run.
+

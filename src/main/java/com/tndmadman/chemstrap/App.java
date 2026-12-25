@@ -1,0 +1,288 @@
+package com.tndmadman.chemstrap;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.*;
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.util.*;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
+
+public class App extends JPanel {
+    static final int W=1280,H=800;
+    static final int BG=0x101b21,PANEL=0x1c3039,INK=0xf3f7ee,MUTED=0xa9bec3,GREEN=0x8de4b6,GOLD=0xffca77,BLUE=0x63ceff;
+    static final Path HOME=Path.of(System.getProperty("user.home"),".chemstrap");
+    record Hit(Rectangle area,Runnable run){}
+    final ArrayList<Hit> hits=new ArrayList<>();
+    final Catalog book=new Catalog();
+    Lab lab;
+    Graphics2D g;
+    boolean menu=true,grid=true,auto=true;
+    int tool=0,port=-1,mx=-1,my=-1,slot=1,previous=1;
+    double zoom=1,dx,dy;
+    String message="Select a tile for the feed tank.";
+    Point drag;
+    App(){
+        try{book.mods(Path.of("mods"));}catch(Exception e){book.packs.add(e.toString());}
+        setPreferredSize(new Dimension(W,H)); setBackground(Color.BLACK);
+        MouseAdapter mouse=new MouseAdapter(){
+            public void mouseMoved(MouseEvent e){mx=(int)((e.getX()-ox())/scale());my=(int)((e.getY()-oy())/scale());}
+            public void mousePressed(MouseEvent e){
+                mouseMoved(e);
+                if(SwingUtilities.isMiddleMouseButton(e)){drag=e.getPoint();return;}
+                if(SwingUtilities.isRightMouseButton(e)){cancel();return;}
+                for(Hit h:new ArrayList<>(hits))if(h.area.contains(mx,my)){h.run.run();repaint();return;}
+                if(!menu&&inside())click(cell());
+            }
+            public void mouseDragged(MouseEvent e){
+                if(drag!=null){dx+=(e.getX()-drag.x)/scale();dy+=(e.getY()-drag.y)/scale();drag=e.getPoint();clamp();}
+                mouseMoved(e);
+            }
+            public void mouseReleased(MouseEvent e){drag=null;}
+            public void mouseWheelMoved(MouseWheelEvent e){
+                mouseMoved(e);if(menu||!inside())return;
+                double old=zoom;zoom=Math.max(1,Math.min(3,zoom*Math.pow(1.12,-e.getPreciseWheelRotation())));
+                dx=mx-476-(mx-476-dx)*zoom/old;dy=my-425-(my-425-dy)*zoom/old;clamp();
+            }
+        };
+        addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
+        bind("ESCAPE",()->{if(!menu){if(tool!=-1)cancel();else menu=true;}});
+        bind("SPACE",()->{if(!menu){if(lab.speed==0)lab.speed=previous;else{previous=lab.speed;lab.speed=0;}}});
+        bind("F5",()->{if(!menu)save();});bind("F9",()->load(slot));
+        for(int k=0;k<3;k++){int n=k;bind(""+(k+1),()->{if(!menu)choose(n);});}
+    }
+    void bind(String key,Runnable r){
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key),key);
+        getActionMap().put(key,new AbstractAction(){public void actionPerformed(ActionEvent e){r.run();}});
+    }
+    double scale(){return Math.min(getWidth()/(double)W,getHeight()/(double)H);}
+    double ox(){return (getWidth()-W*scale())/2;} double oy(){return (getHeight()-H*scale())/2;}
+    void clamp(){dx=Math.max(-400*(zoom-1),Math.min(400*(zoom-1),dx));dy=Math.max(-320*(zoom-1),Math.min(320*(zoom-1),dy));}
+    boolean inside(){return mx>=24&&mx<928&&my>=134&&my<728;}
+    int cell(){
+        int x=(int)Math.floor(((mx-476-dx)/(zoom*.92)+400)/80),y=(int)Math.floor(((my-425-dy)/(zoom*.92)+320)/80);
+        return x<0||y<0||x>=10||y>=8?-1:y*10+x;
+    }
+    void cancel(){tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void choose(int n){tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
+    void click(int c){
+        if(c<0)return;
+        int n=lab.at(c);
+        if(tool==-1){
+            if(n>=0)message=switch(n){case 0->"Feed: 2 L solution with 6 g training dye and 5 g suspended grit.";case 1->"Filter: "+lab.grit+" g grit captured. Dissolved dye passes through.";default->"Receiver: "+(lab.ready?lab.volume()+" L ready for inspection.":"Waiting for a finished batch.");};
+            return;
+        }
+        if(lab.running||lab.ready){message="Finish the batch before changing the line.";return;}
+        if(tool==3){
+            if(n<0)return;
+            if(port<0){port=n;message="Selected "+Lab.TOOLS[n]+". Click a neighboring stage.";return;}
+            if(Math.abs(port-n)==1){lab.linked[Math.min(port,n)]=true;message="Pipe connected.";if(lab.connected())tool=-1;}
+            else message="Connect feed to filter, then filter to receiver.";
+            port=-1;return;
+        }
+        if(!lab.place(tool,c)){message="That tile is occupied.";return;}
+        if(auto)lab.auto();
+        for(int i=0;i<3;i++)if(lab.pos[i]<0){choose(i);return;}
+        if(!lab.connected())choose(3);else{tool=-1;message="Line connected. Start filtration in the order panel.";}
+    }
+    void reset(){zoom=1;dx=dy=0;}
+    void begin(String mode,int balance){
+        lab=new Lab(mode,balance);menu=false;reset();choose(0);
+    }
+    void career(){
+        JSpinner amount=new JSpinner(new SpinnerNumberModel(500,20,1000000,10));
+        if(JOptionPane.showConfirmDialog(this,new Object[]{"Starting balance ($)",amount},"New career",JOptionPane.OK_CANCEL_OPTION)==0)begin("Career",(int)amount.getValue());
+    }
+    Path path(int s){return HOME.resolve("slot"+s+".dat");}
+    void save(){
+        try{lab.save(path(slot));message="Saved to slot "+slot+".";}catch(Exception e){info(e.toString());}
+    }
+    void load(int s){
+        try{Lab next=Lab.load(path(s));lab=next;slot=s;menu=false;reset();cancel();
+            for(int i=0;i<3;i++)if(lab.pos[i]<0){choose(i);break;}
+        }catch(Exception e){info("Could not load slot "+s+". "+e.getMessage());}
+    }
+    void slots(boolean saving){
+        String[] options=new String[3];
+        for(int i=0;i<3;i++)options[i]="Slot "+(i+1)+(Files.exists(path(i+1))?"  •  In use":"  •  Empty");
+        int n=JOptionPane.showOptionDialog(this,"Select a save slot",saving?"Save game":"Load game",0,-1,null,options,options[slot-1]);
+        if(n<0)return;
+        if(saving){if(Files.exists(path(n+1))&&JOptionPane.showConfirmDialog(this,"Replace this save?","Save",0)!=0)return;slot=n+1;save();}
+        else load(n+1);
+    }
+    void resume(){
+        if(lab!=null){menu=false;return;}
+        int latest=0;long time=0;
+        for(int i=1;i<=3;i++)if(path(i).toFile().lastModified()>time){time=path(i).toFile().lastModified();latest=i;}
+        if(latest>0)load(latest);else info("No saved games yet. Choose New career, Campaign or Sandbox.");
+    }
+    void info(String s){JOptionPane.showMessageDialog(this,s,"ChemStrap",1);}
+    void settings(){
+        JCheckBox a=new JCheckBox("Show floor grid",grid),b=new JCheckBox("Automatically connect machines on placement",auto);
+        if(JOptionPane.showConfirmDialog(this,new Object[]{a,b,"Wheel: zoom    Middle drag: pan    Space: pause","1–3: place    Right click: cancel    F5 / F9: quick save / load"},"Settings",2)==0){grid=a.isSelected();auto=b.isSelected();}
+    }
+    void catalog(){
+        DefaultTableModel m=new DefaultTableModel(new String[]{"Material","Symbol / formula","Category","Reference"},0){
+            public boolean isCellEditable(int r,int c){return false;}
+        };
+        book.rows.forEach(m::addRow);
+        JTable t=new JTable(m); t.setRowHeight(26);t.getColumnModel().getColumn(3).setPreferredWidth(240);
+        TableRowSorter<DefaultTableModel> sort=new TableRowSorter<>(m);t.setRowSorter(sort);
+        JTextField field=new JTextField();
+        field.addCaretListener(e->sort.setRowFilter(RowFilter.regexFilter("(?iu)"+java.util.regex.Pattern.quote(field.getText()))));
+        JScrollPane list=new JScrollPane(t);list.setPreferredSize(new Dimension(740,390));
+        JOptionPane.showMessageDialog(this,new Object[]{"Search by name, formula, category or atomic number",field,list},"Encyclopedia  /  "+m.getRowCount()+" entries",-1);
+    }
+    static Color color(int n){return new Color(n);}
+    void box(int x,int y,int w,int h,int c,int round){g.setColor(color(c));g.fillRoundRect(x,y,w,h,round,round);}
+    void txt(String s,int x,int y,int size,int c){
+        g.setFont(new Font("SansSerif",size>=18?1:0,size));g.setColor(color(c));g.drawString(s,x,y);
+    }
+    void button(String s,int x,int y,int w,int h,boolean on,Runnable r){
+        Rectangle area=new Rectangle(x,y,w,h);boolean hover=area.contains(mx,my);
+        box(x,y,w,h,on?(hover?0xb6f1ce:GREEN):(hover?0x40606b:0x29424e),10);
+        txt(s,x+14,y+h/2+6,16,on?BG:INK);hits.add(new Hit(area,r));
+    }
+    void menuScreen(){
+        box(0,0,W,H,BG,0);
+        box(486,32,762,736,PANEL,30);
+        for(int i=0;i<18;i++)for(int j=0;j<17;j++)box(512+41*i,62+j*41,2,2,0x496169,0);
+        txt("CHEMSTRAP",60,99,48,INK);txt("PROCESS LAB    /    FOUNDATION   0.1",63,134,16,GREEN);
+        String[] labels={"Continue","New career","Campaign","Sandbox","Load game","Mod manager","Settings","Developer tools","Credits"};
+        Runnable[] actions={this::resume,this::career,()->begin("Campaign",500),()->begin("Sandbox",0),()->slots(false),
+            ()->info("Catalog packs in ./mods  •  Restart to reload\n"+String.join("\n",book.packs)),
+            this::settings,()->info("Simulation: 20 ticks per second at 1×\nCatalog entries: "+book.rows.size()+"\nSaves: "+HOME+"\n"+(lab==null?"No active lab":lab.mode+" / tick "+lab.ticks+" / shipped "+lab.sold)),
+            ()->info("ChemStrap   •   tndmadman\nJava2D edition\nElement reference: IUPAC periodic table")};
+        for(int i=0;i<labels.length;i++)button(labels[i],62,172+59*i,354,48,i==(lab==null&&!hasSave()?1:0),actions[i]);
+        txt("FIRST CONTRACT",550,108,15,GREEN);txt("The cloudy shipment",548,157,36,INK);
+        txt("Separate the grit. Keep the dissolved dye.",550,193,20,MUTED);
+        pipe(646,380,1082,380,true);
+        for(int i=0;i<3;i++)machine(646+i*218,380,i,2.38,i==0?.94:.65,false);
+        txt("Feed tank",597,512,18,INK);txt("Filter",835,512,18,INK);txt("Receiver",1035,512,18,INK);
+        txt("Build a production line in your garage.",550,609,20,INK);
+        txt("Choose Campaign for a guided three-batch order.",550,643,17,MUTED);
+        button("Browse encyclopedia",550,678,230,45,false,this::catalog);
+    }
+    boolean hasSave(){return Files.exists(path(1))||Files.exists(path(2))||Files.exists(path(3));}
+    void pipe(int x,int y,int u,int v,boolean flow){
+        GeneralPath p=new GeneralPath();p.moveTo(x,y);p.lineTo(u,y);p.lineTo(u,v);
+        for(int i=0;i<3;i++){
+            g.setStroke(new BasicStroke(14-4*i,1,1));
+            g.setColor(color(i==0?0x172832:i==1?0x91a4a7:0x3c5862));g.draw(p);
+        }
+        if(flow){
+            g.setStroke(new BasicStroke(4,1,1,10,new float[]{9,14},23-(lab==null?0:lab.ticks*3%23)));
+            g.setColor(color(BLUE));g.draw(p);
+        }
+        g.setStroke(new BasicStroke(1));
+    }
+    void machine(int x,int y,int n,double z,double fill,boolean selected){
+        AffineTransform t=g.getTransform();g.translate(x,y);g.scale(z,z);
+        box(-30,-27,68,66,0x17282c,15);
+        box(-34,-34,68,68,selected?GOLD:0x50636a,14);
+        box(-31,-31,62,62,0x243640,12);
+        for(int a:new int[]{-26,26})for(int b:new int[]{-26,26})box(a-2,b-2,4,4,0xc6d1cd,4);
+        g.setPaint(new GradientPaint(-24,-26,color(0xf0f3e9),17,23,color(0x657780),true));g.fillOval(-29,-29,58,58);
+        g.setColor(color(0x263a43));g.fillOval(-24,-24,48,48);
+        Shape clip=g.getClip();g.clip(new Ellipse2D.Double(-21,-21,42,42));
+        if(n==1){
+            for(int i=-24;i<=24;i+=5){box(i,-24,3,48,0xe2c99d,0);box(i+2,-24,1,48,0x987450,0);}
+            box(-22,-3,44,6,0xc6d4ce,2);
+        }else{
+            int height=(int)(42*fill);
+            g.setPaint(new GradientPaint(0,-21,color(0x69d5fe),0,21,color(0x1466a6)));
+            g.fillRect(-21,21-height,42,height);
+            if(n==0)for(int i=0;i<18;i++)box((i*13%36)-18,22-height+i*7%34,2,2,0xe9ce89,2);
+            if(height>0)box(-21,21-height,42,1,0xb1efff,0);
+        }
+        g.setClip(clip);g.setColor(new Color(255,255,255,125));g.drawArc(-19,-19,38,38,72,76);
+        box(-12,17,24,13,0x172a31,5);txt(new String[]{"IN","F","OUT"}[n],n==2?-10:-6,27,10,INK);
+        g.setTransform(t);
+    }
+    int x(int i){return lab.pos[i]%10*80-360;}
+    int y(int i){return lab.pos[i]/10*80-280;}
+    void floor(){
+        Graphics2D orig=g;g=(Graphics2D)g.create();g.clipRect(24,132,904,596);
+        box(24,76,904,652,0x263942,0);
+        g.translate(476+dx,425+dy);g.scale(zoom*.92,zoom*.92);
+        for(int i=0;i<80;i++){
+            int x=i%10*80-400,y=i/10*80-320;
+            int c=(i*47%11)*0x010101+0x49585c;
+            box(x,y,grid?79:80,grid?79:80,grid?c:0x505f63,0);
+            if(grid){box(x+4,y+4,2,2,0x728084,0);box(x+75,y+75,2,2,0x344750,0);}
+        }
+        for(int i=0;i<2;i++)if(lab.linked[i])pipe(x(i),y(i),x(i+1),y(i+1),lab.running);
+        for(int i=0;i<3;i++)if(lab.pos[i]>=0)machine(x(i),y(i),i,1,i==0?1-lab.ticks/160.0:lab.ticks/160.0*lab.volume()/3,port==i);
+        int c=cell();
+        if(c>=0&&tool>=0&&!lab.running&&!lab.ready){
+            int x=c%10*80-360,y=c/10*80-280;
+            g.setColor(color(GREEN));g.drawRoundRect(x-38,y-38,76,76,12,12);
+            if(tool<3&&lab.at(c)<0){g.setComposite(AlphaComposite.SrcOver.derive(.65f));machine(x,y,tool,1,.5,false);}
+        }
+        g.dispose();g=orig;
+    }
+    void play(){
+        box(0,0,W,H,BG,0);floor();
+        txt("CHEMSTRAP",24,44,23,GREEN);txt(lab.mode+"  /  Garage",214,43,17,INK);
+        txt(lab.sandbox()?"Unlimited":"$"+lab.cash,428,44,20,GOLD);
+        for(int i=0;i<5;i++){int n=i;button(i==0?"II":Lab.SPEED[i]+"×",570+i*61,16,56,42,i==lab.speed,()->lab.speed=n);}
+        button("Reference",890,16,118,42,false,this::catalog);
+        button("Save",1018,16,93,42,false,()->slots(true));
+        button("Menu",1121,16,135,42,false,()->menu=true);
+        box(944,76,312,652,PANEL,16);
+        txt(lab.sandbox()?"PRACTICE ORDER":"CUSTOMER ORDER",964,112,14,GREEN);
+        txt(lab.target()==0?"Cloudy shipment":"Lighter shade",964,150,24,INK);
+        txt("Clear blue solution   /   "+(lab.target()==0?"3":"2")+" g/L",964,182,16,INK);
+        txt(lab.complete()?"3 of 3 delivered":(lab.sold%3)+" of 3 delivered",964,213,16,MUTED);
+        for(int i=0;i<3;i++)box(964+92*i,228,85,6,i<lab.sold%3||lab.complete()?GREEN:0x45606b,4);
+        txt(lab.sandbox()?"No costs or payouts":"Cost $20    /    Payout $"+lab.price(),964,264,16,GOLD);
+        txt("PRODUCTION LINE",964,310,14,GREEN);
+        for(int i=0;i<3;i++){
+            txt(Lab.TOOLS[i],964,342+i*31,17,INK);
+            txt(lab.pos[i]<0?"Place":i>0&&!lab.linked[i-1]?"Link":"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:GREEN);
+        }
+        txt("Grit captured   "+lab.grit+" g",964,446,16,MUTED);
+        String status=lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
+        txt(status,964,483,19,INK);box(964,499,270,7,0x405968,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
+        if(lab.complete())button("Return to menu",964,533,270,48,true,()->menu=true);
+        else if(lab.ready){
+            if(lab.extra==lab.target())button("Deliver batch",964,533,270,48,true,()->{lab.ship();message=lab.complete()?"Campaign complete. Three batches delivered.":"Delivered! Total shipments: "+lab.sold;});
+            else button("Add 1 L water",964,533,270,48,true,lab::dilute);
+        }else if(!lab.connected())button("Connect automatically",964,533,270,48,true,()->{lab.auto();if(lab.connected())cancel();else message="Place all three machines first.";});
+        else button(lab.running?(lab.speed==0?"Resume":"Pause"):"Start filtration",964,533,270,48,true,()->{
+            if(lab.running){if(lab.speed==0)lab.speed=previous;else{previous=lab.speed;lab.speed=0;}}
+            else if(lab.start()){tool=-1;message="The filter traps grit while dissolved dye passes through."; }
+        });
+        button(auto?"Auto-link  •  On":"Auto-link  •  Off",964,597,270,42,auto,()->{auto=!auto;if(auto){lab.auto();if(lab.connected())cancel();}});
+        button("Reset view",964,656,130,43,false,this::reset);
+        button("Settings",1104,656,130,43,false,this::settings);
+        for(int i=0;i<4;i++){int n=i;button(i==3?"Link ports":(i+1)+"  "+Lab.TOOLS[i],24+i*154,742,146,43,tool==i,()->choose(n));}
+        button("Inspect",642,742,108,43,tool==-1,this::cancel);
+        txt("Wheel zoom   /   Middle drag pan   /   Space pause",784,770,16,MUTED);
+        box(88,82,770,40,BG,9);txt(message,102,108,16,INK);
+    }
+    protected void paintComponent(Graphics gr){
+        super.paintComponent(gr);g=(Graphics2D)gr.create();g.translate(ox(),oy());g.scale(scale(),scale());
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        hits.clear();if(menu)menuScreen();else play();g.dispose();
+    }
+    void tick(){
+        if(!menu&&lab!=null){
+            boolean before=lab.running;
+            for(int i=0;i<Lab.SPEED[lab.speed];i++)lab.step();
+            if(before&&lab.ready)message=lab.target()==0?"Clear solution ready. Deliver the batch to collect payment.":"Dilute to 2 g/L. Adding water changes volume while dye mass stays constant.";
+        }
+        repaint();
+    }
+    public static void main(String[] args){
+        SwingUtilities.invokeLater(()->{
+            JFrame f=new JFrame("ChemStrap  /  Garage Lab");App a=new App();f.setContentPane(a);
+            f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);f.pack();
+            Dimension screen=Toolkit.getDefaultToolkit().getScreenSize();
+            f.setSize(Math.min(screen.width-30,1296),Math.min(screen.height-70,840));
+            f.setLocationRelativeTo(null);f.setVisible(true);new javax.swing.Timer(50,e->a.tick()).start();
+        });
+    }
+}

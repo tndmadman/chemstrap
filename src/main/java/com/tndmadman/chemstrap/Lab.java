@@ -1,0 +1,77 @@
+package com.tndmadman.chemstrap;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+final class Lab {
+    static final String[] TOOLS={"Feed tank","Filter","Receiver"};
+    static final int[] SPEED={0,1,2,5,10};
+    final int[] pos={-1,-1,-1};
+    final boolean[] linked=new boolean[2];
+    final String mode;
+    int cash, sold, grit, ticks, speed=1, extra;
+    boolean running, ready;
+    Lab(String mode,int cash){this.mode=mode;this.cash=cash;}
+    boolean sandbox(){return mode.equals("Sandbox");}
+    boolean complete(){return mode.equals("Campaign") && sold>=3;}
+    int target(){return (sold/3)%2==0?0:1;}
+    int volume(){return 2+extra;}
+    int price(){return 120+target()*30;}
+    boolean connected(){return linked[0] && linked[1];}
+    void auto(){for(int i=0;i<2;i++) linked[i]=pos[i]>=0 && pos[i+1]>=0;}
+    int at(int cell){for(int i=0;i<3;i++)if(pos[i]==cell)return i;return -1;}
+    boolean place(int tool,int cell){
+        if(running||ready||cell<0||cell>=80||at(cell)>=0)return false;
+        pos[tool]=cell;
+        if(tool!=2)linked[0]=false;
+        if(tool!=0)linked[1]=false;
+        return true;
+    }
+    boolean start(){
+        if(!connected()||ready||running||complete()||(!sandbox()&&cash<20))return false;
+        if(!sandbox())cash-=20;
+        ticks=0;extra=0;running=true;return true;
+    }
+    void step(){
+        if(running && ++ticks==160){running=false;ready=true;grit+=5;}
+    }
+    boolean dilute(){
+        if(!ready||extra!=0)return false;
+        extra=1;return true;
+    }
+    boolean ship(){
+        if(!ready||extra!=target())return false;
+        if(!sandbox())cash+=price();
+        sold++;clear();return true;
+    }
+    void clear(){ready=false;ticks=0;extra=0;}
+    void save(Path p)throws IOException{
+        Files.createDirectories(p.getParent());
+        Path temp=Files.createTempFile(p.getParent(),"lab",".tmp");
+        try(DataOutputStream d=new DataOutputStream(Files.newOutputStream(temp))){
+            d.writeUTF("ChemStrap-1");d.writeUTF(mode);
+            for(int n:pos)d.writeInt(n);
+            for(boolean b:linked)d.writeBoolean(b);
+            for(int n:new int[]{cash,sold,grit,ticks,speed,extra})d.writeInt(n);
+            d.writeBoolean(running);d.writeBoolean(ready);
+        }
+        if(Files.exists(p))Files.copy(p,Path.of(p+".bak"),StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temp,p,StandardCopyOption.REPLACE_EXISTING);
+    }
+    static Lab load(Path p)throws IOException{
+        try(DataInputStream d=new DataInputStream(Files.newInputStream(p))){
+            if(!"ChemStrap-1".equals(d.readUTF()))throw new IOException("Unknown save version");
+            Lab l=new Lab(d.readUTF(),0);
+            for(int i=0;i<3;i++)l.pos[i]=d.readInt();
+            for(int i=0;i<2;i++)l.linked[i]=d.readBoolean();
+            l.cash=d.readInt();l.sold=d.readInt();l.grit=d.readInt();
+            l.ticks=d.readInt();l.speed=d.readInt();l.extra=d.readInt();
+            l.running=d.readBoolean();l.ready=d.readBoolean();
+            if(l.speed<0||l.speed>=5||l.ticks<0||l.ticks>160||l.sold<0||l.extra<0||l.extra>1)
+                throw new IOException("Invalid save data");
+            for(int n:l.pos)if(n< -1||n>=80)throw new IOException("Invalid placement");
+            return l;
+        }
+    }
+}
