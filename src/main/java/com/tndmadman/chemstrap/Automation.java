@@ -14,7 +14,7 @@ final class Automation {
         LEVEL("Receiver level %"), FLOW("Flow mL/s"), PURITY("Dye purity % *"), GAS("Gas test"), LEAK("Leak test"),
         WEAR("Wear % *"), VIBRATION("Vibration µm *"), ENERGY("Energy Wh *"), WATER("Water L"), W_TEMP("Water °C"), W_PRESS("Water kPa"), W_HARD("Hardness mg/L"),
         W_TDS("Minerals mg/L"), W_PH("Water pH ×100"), W_EC("Water µS/cm"), W_DIRT("Impurity µg/L"),
-        W_GAS("Gas µg/L"), W_YIELD("Recovery %"), ICE("Ice %"), VAPOR("Vapor %"), KELVIN("Temperature K ×10"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
+        W_GAS("Gas µg/L"), W_YIELD("Recovery %"), G_PRESS("Gas kPa"), G_DENS("Gas mg/L"), G_FLOW("Gas mmol/s"), ICE("Ice %"), VAPOR("Vapor %"), KELVIN("Temperature K ×10"), R0("R0"), R1("R1"), R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R7("R7"), CH0("CH0"), CH1("CH1"), CH2("CH2"), CH3("CH3"), CH4("CH4"), CH5("CH5"), CH6("CH6"), CH7("CH7");
         final String label;
         Sensor(String label){this.label=label;}
         public String toString(){return label;}
@@ -55,6 +55,12 @@ final class Automation {
                         case W_TDS->q.minerals();case W_PH->100*q.ph();case W_EC->q.conductivity();
                         case W_DIRT->1000*q.impurity();case W_GAS->1000*q.gases();default->100*q.recovery();
                     });
+                }
+                case G_PRESS,G_DENS,G_FLOW -> {
+                    Gas gas=l.build.room.gas;
+                    if(!gas.has(Gas.Part.CHAMBER))yield -1;
+                    if(this==G_FLOW&&!gas.has(Gas.Part.METER))yield -1;
+                    yield (int)Math.round(this==G_PRESS?gas.pressure():this==G_DENS?1000*gas.density():1000*gas.flow);
                 }
                 case WATER -> l.automation.water;
                 case SPACE -> site.research.capacity()-site.research.stored;

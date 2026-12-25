@@ -69,6 +69,7 @@ public class App extends JPanel {
         bind("DELETE",()->editTool(11));
         bind("SPACE",()->{if(!menu){pause();}});
         bind("R",()->{if(!menu)ResearchPanel.open(this);});
+        bind("G",()->{if(!menu)GasPanel.open(this);});
         bind("T",()->{if(!menu)ThermalPanel.open(this);});
         bind("W",()->{if(!menu)WaterPanel.open(this);});
         bind("E",()->{if(!menu)PowerPanel.open(this);});
@@ -126,11 +127,12 @@ public class App extends JPanel {
         int x=(int)Math.floor(((mx-476-dx)/(zoom*SCALE)+HALF)/80),y=(int)Math.floor(((my-430-dy)/(zoom*SCALE)+HALF)/80);
         return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
+    Gas.Part gasDevice;
     Thermal.Device heating;
     Water.Part plumbing;
     Power.Part electrical;
     Hardware.Unit installing;
-    void cancel(){heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
+    void cancel(){gasDevice=null;heating=null;plumbing=null;electrical=null;installing=null;if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){installing=null;lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
     void editTool(int action){
         if(menu||inspect>=0)return;
@@ -165,6 +167,16 @@ public class App extends JPanel {
     }
     void click(int c){
         if(c<0||inspect>=0)return;
+        Gas gas=factory.room().gas;
+        if(tool==17&&gasDevice!=null){
+            if(gas.place(factory.room(),gasDevice,c)){cancel();message="Gas device installed. Press G for controls.";}
+            else message="Choose a free tile inside the room.";
+            return;
+        }
+        if(gas.cells.containsValue(c)){
+            if(tool==-1)GasPanel.open(this);
+            return;
+        }
         if(tool==16&&heating!=null){
             if(lab.thermal.place(lab,heating,c)){cancel();message="Device placed. Press T to enable it.";}
             else message="Choose a free tile in this room.";
@@ -502,6 +514,7 @@ public class App extends JPanel {
         }
         room.power.draw(this,room);
         room.water.draw(this,room);
+        GasDrawing.draw(this,room.gas);
         Lab current=lab;
         try{
             for(Lab other:room.lines)if(other!=current){
@@ -625,8 +638,9 @@ public class App extends JPanel {
             txt(Lab.TOOLS[i],964,342+i*31,17,INK);
             txt(lab.pos[i]<0?"Place":lab.assigned&&i==1?"Study":i>0&&!lab.linked[i-1]?"Link":lab.running?(lab.speed==0?"Paused":"Running"):"Ready",1172,342+i*31,15,lab.pos[i]<0?GOLD:LABEL);
         }
-        button("Thermal [T]",964,424,133,38,false,()->ThermalPanel.open(this));
-        button("Water [W]",1105,424,129,38,false,()->WaterPanel.open(this));
+        button("Thermal [T]",958,424,106,38,false,()->ThermalPanel.open(this));
+        button("Gas [G]",1169,424,78,38,false,()->GasPanel.open(this));
+        button("Water [W]",1069,424,95,38,false,()->WaterPanel.open(this));
         String status=lab.assigned?"Research in progress":lab.complete()?"Order complete":lab.running?"Filtering   "+(lab.ticks*100/160)+"%":lab.ready?lab.volume()+" L   /   "+(6/lab.volume())+" g/L   /   Clear":"Feed   2 L   /   6 g dye";
         if(Thermal.loaded(lab))status=lab.thermal.allLiquid()?status+"   "+Math.round(lab.thermal.temp())+" °C":lab.thermal.ice()>0?"Ice present":"Vapor present";
         txt(status,964,483,16,INK);box(964,499,270,7,0xb2bfc2,6);box(964,499,270*lab.ticks/160,7,GREEN,6);
