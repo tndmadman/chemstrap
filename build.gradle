@@ -1,0 +1,16 @@
+plugins { id 'application' }
+group = 'com.tndmadman'
+version = '0.1.0'
+application { mainClass = 'com.tndmadman.chemstrap.App' }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+jar { manifest { attributes 'Main-Class': application.mainClass.get() } }
+tasks.register('verifyLab', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.tndmadman.chemstrap.Check'
+    jvmArgs '-Djava.awt.headless=true'
+}
+check.dependsOn verifyLab

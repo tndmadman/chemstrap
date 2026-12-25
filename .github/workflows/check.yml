@@ -1,0 +1,19 @@
+name: Windows garage checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  garage:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: .\run-chemstrap.bat --check
+        shell: cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: garage-previews
+          path: build/*.png
