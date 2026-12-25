@@ -5,7 +5,7 @@ where javac >nul 2>nul || goto missing
 where java >nul 2>nul || goto missing
 if not exist "build\classes" mkdir "build\classes"
 echo Compiling ChemStrap...
-(for %%F in (src\main\java\com\tndmadman\chemstrap\*.java) do echo "%%F") > "build\sources.txt"
+(for %%F in (src\main\java\com\tndmadman\chemstrap\*.java) do echo "src/main/java/com/tndmadman/chemstrap/%%~nxF") > "build\sources.txt"
 javac --release 17 -encoding UTF-8 -d "build\classes" @"build\sources.txt"
 if errorlevel 1 goto failed
 if /I "%~1"=="--check" (
