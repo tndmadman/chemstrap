@@ -79,7 +79,7 @@ final class Construction {
                 return result;
             }
             for(int next:new int[]{c+1,c-1,c+SIDE,c-SIDE}){
-                if(next<0||next>=CELLS||prev[next]>=0||Math.abs(c%SIDE-next%SIDE)>1)continue;
+                if(next<0||next>=CELLS||room!=null&&!room.contains(next)||prev[next]>=0||Math.abs(c%SIDE-next%SIDE)>1)continue;
                 if(next!=end&&(reserved[next]||taken!=null&&taken[layers[edge].ordinal()][next]||layers[edge]==Layer.SURFACE&&(occupied==null?at(next)>=0:occupied[next])))continue;
                 prev[next]=c;queue[tail++]=next;
             }

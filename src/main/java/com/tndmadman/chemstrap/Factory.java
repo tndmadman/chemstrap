@@ -6,11 +6,33 @@ import java.util.*;
 import javax.swing.*;
 
 final class Factory {
-    static final int ROOM=250,FLOOR=500;
+    enum Kind {
+        GARAGE("Garage"), GENERAL("General laboratory"), INDUSTRIAL("Industrial production hall"),
+        STORAGE("Chemical storage warehouse"), RESEARCH("Research laboratory");
+        final String name;
+        Kind(String name){this.name=name;}
+        public String toString(){return name;}
+    }
+    static final int TILE_COST=1;
+    static boolean dimension(int n){return n>=8&&n<=32&&n%4==0;}
+    static int quote(int width,int height){
+        if(!dimension(width)||!dimension(height))throw new IllegalArgumentException("Invalid dimensions");
+        return width*height*TILE_COST;
+    }
     static final class Room {
-        final int floor,number;
+        final int floor,number,width,height;
+        final Kind kind;
+        int center;
+        boolean contains(int c){
+            int x=c%Construction.SIDE,y=c/Construction.SIDE;
+            return x>=(32-width)/2&&x<(32+width)/2&&y>=(32-height)/2&&y<(32+height)/2;
+        }
+        int radius(){return 56*width;}
         final ArrayList<Lab> lines=new ArrayList<>();
-        Room(int floor,int number){this.floor=floor;this.number=number;}
+        Room(int floor,int number){this(floor,number,floor==1&&number==1?Kind.GARAGE:Kind.GENERAL,32,32);}
+        Room(int floor,int number,Kind kind,int width,int height){
+            this.floor=floor;this.number=number;this.kind=kind;this.width=width;this.height=height;
+        }
         void add(Lab l){lines.add(l);l.build.room=this;}
         // Plan all links together. Only publish new routes if every line fits.
         boolean plan(boolean publish){
@@ -24,7 +46,7 @@ final class Factory {
                     if(u.cell()<0)continue;
                     for(int j=0;j<u.height();j++){
                         int c=u.cell()+j*Construction.SIDE;
-                        if(c>=occupied.length||occupied[c])return false;
+                        if(!contains(c)||c>=occupied.length||occupied[c])return false;
                         occupied[c]=true;
                     }
                 }
@@ -46,7 +68,7 @@ final class Factory {
             if(publish)for(int i=0;i<lines.size();i++)lines.get(i).build.routed=results.get(i);
             return true;
         }
-        public String toString(){return "Floor "+floor+"   /   Room "+number;}
+        public String toString(){return "F"+floor+" • R"+number+"   "+kind+"   "+width+"×"+height;}
     }
     final ArrayList<Room> rooms=new ArrayList<>();
     Lab active;
@@ -55,6 +77,10 @@ final class Factory {
         Room r=new Room(1,1);rooms.add(r);r.add(l);active=l;r.plan(true);
     }
     Room room(){return active.build.room;}
+    void append(Room next){
+        for(Room r:rooms)if(r.floor==next.floor)next.center=r.center+r.radius()+next.radius();
+        rooms.add(next);
+    }
     void sync(){
         for(Room r:rooms)for(Lab l:r.lines){
             l.cash=active.cash;l.speed=active.speed;
@@ -67,17 +93,18 @@ final class Factory {
         Lab next=new Lab(active.mode,active.cash);r.add(next);next.build.routed=new int[2][];
         focus(next);return next;
     }
-    boolean buy(boolean newFloor){
-        int price=active.sandbox()?0:newFloor?FLOOR:ROOM;
+    boolean buy(boolean newFloor,Kind kind,int width,int height){
+        if(kind==null||kind==Kind.GARAGE||!dimension(width)||!dimension(height))return false;
+        int price=active.sandbox()?0:quote(width,height);
         if(active.cash<price)return false;
         int floor=room().floor,n=1;
         for(Room r:rooms){
             if(newFloor)floor=Math.max(floor,r.floor);
             else if(r.floor==floor)n++;
         }
-        Room next=new Room(newFloor?floor+1:floor,n);
+        Room next=new Room(newFloor?floor+1:floor,n,kind,width,height);
         active.cash-=price;
-        rooms.add(next);next.add(new Lab(active.mode,active.cash));next.plan(true);
+        append(next);next.add(new Lab(active.mode,active.cash));next.plan(true);
         focus(next.lines.get(0));return true;
     }
     int ready(){
@@ -105,15 +132,33 @@ final class Factory {
         list.setSelectedIndex(all.indexOf(active));list.setVisibleRowCount(9);
         list.setFixedCellWidth(490);list.setFixedCellHeight(30);
         JScrollPane scroll=new JScrollPane(list);SwingUtilities.invokeLater(()->list.ensureIndexIsVisible(list.getSelectedIndex()));
-        String[] options={"Open","Add line","Buy room"+(active.sandbox()?"":" $"+ROOM),
-            "New floor"+(active.sandbox()?"":" $"+FLOOR),"Cancel"};
-        int action=JOptionPane.showOptionDialog(app,new Object[]{"Select a line or expand its floor. Each room has 32 × 32 tiles.",
-            "A new floor includes its first room. All lines share funds and speed.",scroll},
+        String[] options={"Open","Add line","Buy room…","New floor…","Cancel"};
+        int action=JOptionPane.showOptionDialog(app,new Object[]{"Select a line to open or a floor to expand.",scroll},
             "Production manager",JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,options,options[0]);
         if(action<0||action>3||list.getSelectedIndex()<0)return;
-        Lab before=active;focus(all.get(list.getSelectedIndex()));
-        if(action==1)addLine();
-        if(action>=2&&!buy(action==3)){focus(before);app.info("Insufficient funds. No purchase made.");return;}
+        Lab target=all.get(list.getSelectedIndex());
+        if(action>=2){
+            JComboBox<Kind> type=new JComboBox<>(new Kind[]{Kind.GENERAL,Kind.INDUSTRIAL,Kind.STORAGE,Kind.RESEARCH});
+            Integer[] sizes={8,12,16,20,24,28,32};
+            JComboBox<Integer> w=new JComboBox<>(sizes),h=new JComboBox<>(sizes);
+            w.setSelectedItem(16);h.setSelectedItem(16);
+            JLabel total=new JLabel();
+            Runnable refresh=()->{
+                int cost=quote((int)w.getSelectedItem(),(int)h.getSelectedItem());
+                total.setText(active.sandbox()?"Sandbox • free":cost/TILE_COST+" tiles × $"+TILE_COST+" = $"+cost+"    •    Balance $"+active.cash);
+            };
+            w.addActionListener(e->refresh.run());h.addActionListener(e->refresh.run());refresh.run();
+            Object[] fields={action==3?"First room on a new floor":"Add to floor "+target.build.room.floor,
+                type,"Width (tiles)",w,"Depth (tiles)",h,total};
+            if(JOptionPane.showConfirmDialog(app,fields,"Purchase room",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=0)return;
+            Lab before=active;focus(target);
+            if(!buy(action==3,(Kind)type.getSelectedItem(),(int)w.getSelectedItem(),(int)h.getSelectedItem())){
+                focus(before);app.info("Insufficient funds. No purchase made.");return;
+            }
+        }else{
+            focus(target);
+            if(action==1)addLine();
+        }
         app.showLine(this);
     }
     void save(Path p)throws IOException{
@@ -121,9 +166,11 @@ final class Factory {
         Path tmp=Files.createTempFile(p.getParent(),"factory",".tmp");
         try{
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))){
-                out.writeUTF("ChemStrap-Factory-1");out.writeInt(rooms.size());
+                out.writeUTF("ChemStrap-Factory-2");out.writeInt(rooms.size());
                 for(Room r:rooms){
-                    out.writeInt(r.floor);out.writeInt(r.number);out.writeInt(r.lines.size());
+                    out.writeInt(r.floor);out.writeInt(r.number);
+                    out.writeUTF(r.kind.name());out.writeInt(r.width);out.writeInt(r.height);
+                    out.writeInt(r.lines.size());
                     for(Lab l:r.lines){out.writeBoolean(l==active);l.write(out);}
                 }
             }
@@ -133,11 +180,21 @@ final class Factory {
     static Factory load(Path p)throws IOException{
         try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(p)))){
             String header=in.readUTF();
-            if(!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
+            boolean modern=header.equals("ChemStrap-Factory-2");
+            if(!modern&&!header.equals("ChemStrap-Factory-1"))return new Factory(Lab.read(in,header));
             Factory f=new Factory();
             int count=in.readInt();
             for(int i=0;i<count;i++){
-                Room r=new Room(in.readInt(),in.readInt());f.rooms.add(r);
+                int floor=in.readInt(),number=in.readInt();
+                Room r;
+                if(modern){
+                    Kind kind;
+                    try{kind=Kind.valueOf(in.readUTF());}catch(IllegalArgumentException ex){throw new IOException("Invalid room type",ex);}
+                    int w=in.readInt(),h=in.readInt();
+                    if(!dimension(w)||!dimension(h))throw new IOException("Invalid room dimensions");
+                    r=new Room(floor,number,kind,w,h);
+                }else r=new Room(floor,number);
+                f.append(r);
                 int lines=in.readInt();
                 if(lines<1||r.floor<1||r.number<1)throw new IOException("Invalid room");
                 for(int k=0;k<lines;k++){

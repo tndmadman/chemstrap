@@ -86,18 +86,36 @@ public final class Check {
         for(int i=0;i<40;i++)a.tick();
         check(first.ticks==40&&a.lab.ticks==40&&a.lab.cash==960);
         render(a,"parallel");
-        check(f.buy(false));a.showLine(f);check(a.lab.cash==710&&f.room().number==2);
-        check(f.buy(true));a.showLine(f);check(a.lab.cash==210&&f.room().floor==2);
-        check(!f.buy(false)&&f.rooms.size()==3&&a.lab.cash==210);
+        check(f.buy(false,Factory.Kind.GENERAL,16,16));a.showLine(f);check(a.lab.cash==704&&f.room().number==2);
+        check(f.buy(true,Factory.Kind.RESEARCH,20,24));a.showLine(f);check(a.lab.cash==224&&f.room().floor==2);
+        check(!f.buy(false,Factory.Kind.GENERAL,16,16)&&f.rooms.size()==3&&a.lab.cash==224);
+        check(f.room().kind==Factory.Kind.RESEARCH);
+        a.floorStep(-1);check(f.room().floor==1);
+        a.dx=-1800*App.SCALE;a.clamp();check(f.room().number==2&&Math.abs(a.dx-(f.room().center-1800)*App.SCALE)<.001);
+        render(a,"rooms");
+        a.click(0);check(a.lab.pos[0]==-1);
+        a.click(23*32+8);check(a.lab.pos[0]==-1);
+        a.click(8*32+8);a.click(8*32+23);a.click(10*32+23);check(a.lab.connected());
+        for(int[] route:a.lab.build.routed)for(int tile:route)check(f.room().contains(tile));
+        a.dx=1800*App.SCALE;a.clamp();check(f.room().number==1);
+        a.floorStep(1);check(f.room().floor==2);
         a.pause();a.tick();check(first.ticks==40);a.pause();
         Path p=dir.resolve("site.dat");f.save(p);
         a.showLine(Factory.load(p));Files.delete(p);check(a.factory.rooms.size()==3&&a.factory.room().floor==2);
+        check(a.factory.room().kind==Factory.Kind.RESEARCH&&a.factory.room().width==20&&a.factory.room().height==24);
+        check(a.factory.rooms.get(1).lines.get(0).connected());
         for(int i=0;i<120;i++)a.tick();
         check(a.factory.ready()==2);
         for(Lab l:a.factory.rooms.get(0).lines){a.factory.focus(l);check(l.ship());}
-        check(a.factory.active.cash==450&&a.factory.ready()==0);
+        check(a.factory.active.cash==464&&a.factory.ready()==0);
         Factory free=new Factory(new Lab("Sandbox",0));
-        check(free.buy(true)&&free.buy(false)&&free.active.cash==0);
+        check(free.buy(true,Factory.Kind.STORAGE,32,32)&&free.buy(false,Factory.Kind.INDUSTRIAL,28,20)&&free.active.cash==0);
+        try(var out=new java.io.DataOutputStream(Files.newOutputStream(p))){
+            out.writeUTF("ChemStrap-Factory-1");out.writeInt(1);out.writeInt(1);out.writeInt(1);out.writeInt(1);
+            out.writeBoolean(true);first.write(out);
+        }
+        Factory oldWorld=Factory.load(p);Files.delete(p);
+        check(oldWorld.room().width==32&&oldWorld.room().kind==Factory.Kind.GARAGE);
         Factory stress=new Factory(new Lab("Sandbox",0));
         for(int k=0;k<120;k++){
             Lab line=k==0?stress.active:stress.addLine();
@@ -194,7 +212,7 @@ public final class Check {
                 a.begin("Sandbox",0);a.lab.auto();check(!a.lab.connected());
                 for(Path file:new Path[]{p,Path.of(p+".bak"),dir.resolve("good.properties"),dir.resolve("invalid.properties")})Files.delete(file);
                 Files.delete(dir);
-                System.out.println("PASS: 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
+                System.out.println("PASS: room bounds, dimensions, floor navigation, 120 simultaneous lines, save migration, parallel lines, expansion, 32x32, construction, routing, periodic table, search, detail views, catalog, mods, placement, links, pause, 10x, save, backup, campaign, dilution, pipe finishes, walls, zoom, legacy saves, indicators and inspection");
             }catch(Exception e){throw new RuntimeException(e);}
         });
     }

@@ -42,10 +42,11 @@ public class App extends JPanel {
             public void mouseMoved(MouseEvent e){mx=(int)((e.getX()-ox())/scale());my=(int)((e.getY()-oy())/scale());}
             public void mousePressed(MouseEvent e){
                 mouseMoved(e);
-                if(SwingUtilities.isMiddleMouseButton(e)){drag=e.getPoint();return;}
+                if(SwingUtilities.isMiddleMouseButton(e)&&!menu&&inspect<0&&inside()){drag=e.getPoint();return;}
                 if(SwingUtilities.isRightMouseButton(e)){cancel();return;}
                 for(Hit h:new ArrayList<>(hits))if(h.area.contains(mx,my)){h.run.run();repaint();return;}
                 if(!menu&&inside()){
+                    if(inspect<0&&adjacentClick())return;
                     if(e.isShiftDown()&&inspect<0){if(lab.build.locked())return;editTool(4);}
                     click(cell());
                 }
@@ -77,11 +78,48 @@ public class App extends JPanel {
     }
     double scale(){return Math.min(getWidth()/(double)W,getHeight()/(double)H);}
     double ox(){return (getWidth()-W*scale())/2;} double oy(){return (getHeight()-H*scale())/2;}
-    void clamp(){dx=Math.max(-440*(zoom-1),Math.min(440*(zoom-1),dx));dy=Math.max(-292*(zoom-1),Math.min(292*(zoom-1),dy));}
+    void floorStep(int step){
+        int floor=factory.room().floor+step;
+        for(var r:factory.rooms)if(r.floor==floor){
+            factory.focus(r.lines.get(0));showLine(factory);return;
+        }
+        message=step>0?"Top floor. Press L to buy a new floor.":"Already on the ground floor.";
+    }
+    void panTo(Factory.Room r){
+        Factory.Room old=factory.room();
+        if(r==old)return;
+        double offset=(r.center-old.center)*zoom*SCALE;
+        factory.focus(r.lines.get(0));lab=factory.active;
+        dx+=offset;cancel();message=r.toString();
+        for(int i=0;i<3;i++)if(lab.pos[i]<0){choose(i);break;}
+    }
+    void clamp(){
+        if(factory==null||menu||inspect>=0)return;
+        var current=factory.room();
+        double world=current.center-dx/(zoom*SCALE);
+        int right=0;
+        Factory.Room target=current;
+        for(var r:factory.rooms)if(r.floor==current.floor){
+            right=Math.max(right,r.center);
+            if(world>=r.center-r.radius()&&world<r.center+r.radius())target=r;
+        }
+        double extra=Math.max(0,current.radius()*zoom*SCALE-440);
+        dx=Math.max((current.center-right)*zoom*SCALE-extra,Math.min(current.center*zoom*SCALE+extra,dx));
+        dy=Math.max(-292*(zoom-1),Math.min(292*(zoom-1),dy));
+        panTo(target);
+    }
+    boolean adjacentClick(){
+        var current=factory.room();
+        double wx=current.center+(mx-476-dx)/(zoom*SCALE),wy=(my-430-dy)/(zoom*SCALE);
+        for(var r:factory.rooms)if(r!=current&&r.floor==current.floor&&Math.abs(wx-r.center)<r.radius()&&Math.abs(wy)<r.height*46.25){
+            panTo(r);return true;
+        }
+        return false;
+    }
     boolean inside(){return mx>=24&&mx<928&&my>=134&&my<728;}
     int cell(){
         int x=(int)Math.floor(((mx-476-dx)/(zoom*SCALE)+HALF)/80),y=(int)Math.floor(((my-430-dy)/(zoom*SCALE)+HALF)/80);
-        return x<0||y<0||x>=SIDE||y>=SIDE?-1:y*SIDE+x;
+        return x<0||y<0||x>=SIDE||y>=SIDE||!factory.room().contains(y*SIDE+x)?-1:y*SIDE+x;
     }
     void cancel(){if(lab!=null)lab.build.selected.clear();inspect=-1;testFrames=0;tool=-1;port=-1;message="Select a machine to inspect it. Wheel zooms; middle drag pans.";}
     void choose(int n){lab.build.selected.clear();inspect=-1;testFrames=0;tool=n;port=-1;message=n==3?"Select two adjacent process stages to connect.":"Place or move the "+Lab.TOOLS[n].toLowerCase()+" on an empty tile."; }
@@ -366,10 +404,28 @@ public class App extends JPanel {
         Graphics2D orig=g;g=(Graphics2D)g.create();g.clipRect(24,132,904,596);
         box(24,76,904,652,0x263942,0);
         g.translate(476+dx,430+dy);g.scale(zoom*SCALE,zoom*SCALE);
+        var current=factory.room();
+        AffineTransform origin=g.getTransform();
+        Lab active=lab;
+        try{
+            for(var r:factory.rooms)if(r.floor==current.floor){
+                int offset=r.center-current.center;
+                if(!g.getClipBounds().intersects(offset-r.radius(),-1480,2*r.radius(),2960))continue;
+                g.translate(offset,0);
+                lab=r==current?active:r.lines.get(0);
+                drawRoom(r,r==current);
+                g.setTransform(origin);
+            }
+        }finally{lab=active;}
+        g.dispose();g=orig;
+    }
+    void drawRoom(Factory.Room room,boolean focused){
         AffineTransform camera=g.getTransform();
-        g.scale(HALF/400.,HALF/320.);Garage.draw(this);g.setTransform(camera);
+        double sx=room.width/10.,sy=room.height/8.;
+        g.scale(sx,sy);Garage.draw(this);g.setTransform(camera);
         Rectangle visible=g.getClipBounds();
         for(int i=0;i<Construction.CELLS;i++){
+            if(!room.contains(i))continue;
             int x=i%SIDE*80-HALF,y=i/SIDE*80-HALF;
             if(!visible.intersects(x,y,81,81))continue;
             box(x,y,81,81,grid?0xadb9bc:0xf5f6f4,0);
@@ -378,15 +434,61 @@ public class App extends JPanel {
             g.fillRoundRect(x+inset,y+inset,80-2*inset,80-2*inset,inset*4,inset*4);
             if(grid){box(x+3,y+2,74,2,0xffffff,2);box(x+3,y+77,74,1,0xd3dadc,1);}
         }
-        g.scale(HALF/400.,HALF/320.);Garage.light(g);g.setTransform(camera);
+        g.scale(sx,sy);Garage.light(g);g.setTransform(camera);
+        int h=room.height*40,w=room.width*40;
+        if(room.number>1)passage(-room.radius(),-w);
+        for(var next:factory.rooms)if(next.floor==room.floor&&next.number==room.number+1)passage(w,room.radius());
+        if(room.kind!=Factory.Kind.GARAGE)roomFittings(room,w,h);
+        if(focused){
+            g.setStroke(new BasicStroke(5));g.setColor(color(LABEL));g.drawRect(-w,-h,2*w,2*h);g.setStroke(new BasicStroke(1));
+        }
         Lab current=lab;
         try{
-            for(Lab other:factory.room().lines)if(other!=current){
+            for(Lab other:room.lines)if(other!=current){
                 lab=other;drawLine(false);
             }
         }finally{lab=current;}
-        drawLine(true);
-        g.dispose();g=orig;
+        drawLine(focused);
+    }
+    void roomFittings(Factory.Room room,int w,int h){
+        Graphics2D base=g;g=(Graphics2D)g.create();
+        g.translate(-w*1.19,-h*.56);g.scale(w/1280.,h/1280.);
+        switch(room.kind){
+            case INDUSTRIAL -> {
+                for(int i=0;i<3;i++){
+                    box(-111,-248+i*164,218,148,0x415661,12);
+                    for(int j=0;j<6;j++)box(-95,-230+i*164+j*20,187,12,0xa7b6ba,6);
+                }
+            }
+            case STORAGE -> {
+                box(-120,-255,235,500,0x394a4f,8);
+                for(int y=-233;y<230;y+=118)for(int x=-105;x<100;x+=105){
+                    box(x,y,90,99,0xb08d60,6);box(x+6,y+6,78,87,0xd0b185,6);
+                    box(x+37,y+1,16,97,0xe7c99c,1);box(x+9,y+17,35,21,0xfff6e2,1);
+                }
+            }
+            case RESEARCH -> {
+                box(-120,-255,235,500,0xe1ebef,12);
+                box(-105,-230,200,155,0x26383e,6);box(-89,-214,168,123,0x578491,4);
+                box(-70,-55,135,43,0x879a9e,5);
+                for(int y=37;y<215;y+=65)for(int x=-88;x<80;x+=60){
+                    box(x,y,47,47,0x547481,46);box(x+5,y+5,37,37,0xadd9da,36);
+                }
+            }
+            case GENERAL -> {
+                box(-120,-255,235,500,0xb2c0c3,8);
+                for(int y=-230;y<210;y+=115){
+                    box(-108,y,210,103,0xe4ebed,8);box(-39,y+38,70,13,0x57686b,6);
+                }
+            }
+            default -> {}
+        }
+        g.dispose();g=base;
+    }
+    void passage(int start,int end){
+        box(start,-61,end-start+1,122,0x44585d,0);
+        box(start,-53,end-start+1,106,0xe0dacc,0);
+        for(int x=start+16;x<end-10;x+=32)box(x,-4,16,8,0x839790,1);
     }
     void drawLine(boolean active){
         Construction b=lab.build;
@@ -415,7 +517,7 @@ public class App extends JPanel {
             if(i>=3){
                 box(x+12,y-35,22,22,0x354853,6);txt("S",x+18,y-19,14,0xffffff);
             }
-            if(!active){box(x-34,y-34,21,20,0x21394c,5);txt(""+(factory.room().lines.indexOf(lab)+1),x-30,y-19,13,0xffffff);}
+            if(!active){box(x-34,y-34,21,20,0x21394c,5);txt(""+(lab.build.room.lines.indexOf(lab)+1),x-30,y-19,13,0xffffff);}
             if(active&&(b.selected.contains(i)||port==i))outline(u.cell(),u.height(),0x1976ef);
         }
         if(!active)return;
@@ -453,7 +555,8 @@ public class App extends JPanel {
         txt(lab.complete()?"3 of 3 delivered":(lab.sold%3)+" of 3 delivered",964,213,16,MUTED);
         for(int i=0;i<3;i++)box(964+92*i,228,85,6,i<lab.sold%3||lab.complete()?GREEN:0xb2bfc2,4);
         txt(lab.sandbox()?"No costs or payouts":"Cost $20    /    Payout $"+lab.price(),964,264,16,GOLD);
-        txt("LINE "+(room.lines.indexOf(lab)+1)+"    /    "+factory.ready()+" ready across site",964,310,14,LABEL);
+        txt(room.kind+"   "+room.width+" × "+room.height,964,302,13,LABEL);
+        txt("Line "+(room.lines.indexOf(lab)+1)+"    /    "+factory.ready()+" ready across site",964,320,13,MUTED);
         for(int i=0;i<3;i++){
             if(lab.pos[i]>=0)Instruments.lamp(g,1152,336+i*31,7,Instruments.state(lab,i),0);
             txt(Lab.TOOLS[i],964,342+i*31,17,INK);
@@ -481,7 +584,12 @@ public class App extends JPanel {
         button("Move",1010,742,76,43,tool==5,()->editTool(5));
         button("Undo",1094,742,76,43,false,()->editTool(8));
         button("Redo",1178,742,78,43,false,()->editTool(9));
-        box(24,82,750,40,0xced8da,6);box(24,82,6,40,GREEN,2);txt(message,38,108,16,INK);
+        box(132,82,642,40,0xced8da,6);box(132,82,6,40,GREEN,2);
+        int font=16;
+        while(font>11&&g.getFontMetrics(new Font("SansSerif",Font.PLAIN,font)).stringWidth(message)>616)font--;
+        txt(message,146,108,font,INK);
+        button("▼",24,82,46,40,false,()->floorStep(-1));
+        button("▲",78,82,46,40,false,()->floorStep(1));
         button("Wall finishes",784,82,144,40,false,()->Garage.edit(this));
         if(inspect>=0)Instruments.panel(this);
     }
